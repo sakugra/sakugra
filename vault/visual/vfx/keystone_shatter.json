@@ -1,0 +1,27 @@
+{
+  "id": "visual.vfx.keystone_shatter",
+  "domain": "visual",
+  "category": "vfx",
+  "path": "vault/visual/vfx/keystone_shatter.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "vfx:shard_shatter"
+  ],
+  "tags": [
+    "reversible",
+    "cinema_gpu"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P3 03-autonomous-wildcard-a",
+  "exports": [
+    "p3.buildKeystoneShards"
+  ],
+  "module_source": "packages/asset-vault/src/p3/architecture.ts",
+  "summary": "Closed-form reversible 3D Voronoi glass shatter (octahedral shards).",
+  "module_sha256": "634cd4ded2a11d29fa800b0de3054add2198c8b9ad400d7db2cfc0c14ec9fe60"
+}

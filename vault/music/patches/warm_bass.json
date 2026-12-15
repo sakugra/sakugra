@@ -1,0 +1,28 @@
+{
+  "id": "music.patches.warm_bass",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/warm_bass.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "music:bass",
+    "music:warm_bass",
+    "music:synth_bass"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "adaa",
+    "mono_sub"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Music Musicality Overhaul v2 (Slice 2 TONE-PITCHED)",
+  "module_source": "packages/sfx-foley/src/music/engine/inst/warmBass.ts",
+  "summary": "Warm mono bass v2: 30 Hz Butterworth HPF, ADAA waveshaping, post-LPF and 40 ms legato glide across Chrome/Noir/Gilded/Phosphor presets.",
+  "module_sha256": "974679a058ce886af4ee07eee856a9311245fda7392b54bfa50e530796f8db15"
+}

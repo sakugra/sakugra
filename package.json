@@ -1,0 +1,24 @@
+{
+  "name": "sakugra",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "gate": "node tools/sakugra-gate/src/cli.ts",
+    "tracer": "node packages/studio-app/src/cli.ts export tracer --out out/tracer",
+    "site:build": "node packages/studio-app/src/cli.ts site-build",
+    "mcp:plugin": "node packages/studio-app/src/cli.ts mcp-plugin"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "license": "GPL-3.0-or-later"
+}

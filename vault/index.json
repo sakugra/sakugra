@@ -1,0 +1,2037 @@
+{
+  "schema": "sakugra.vault.index/1",
+  "generated_by": "@sakugra/asset-vault/node buildVaultFiles",
+  "count": 63,
+  "assets": [
+    {
+      "id": "visual.rigs.shadow_shinobi",
+      "domain": "visual",
+      "category": "rigs",
+      "path": "vault/visual/rigs/shadow_shinobi.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "rig:shinobi",
+        "rig:humanoid",
+        "attire:shinobi"
+      ],
+      "tags": [
+        "welded_attire",
+        "sockets"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P2 02-shadow-shinobi-fighter",
+      "exports": [
+        "p2.shinobiRig",
+        "p2.SHINOBI_SHAPE",
+        "p2.SOCKET"
+      ],
+      "module_source": "packages/asset-vault/src/p2/rig.ts",
+      "summary": "Welded rig-core humanoid with shinobi attire, hilt/sheath/hand sockets and its own ramp palette.",
+      "sha256": "d67829ff25494e04ccd713c6464d19c05212b1ad4d87b4c9e86d9b96f6c54786",
+      "bytes": 918
+    },
+    {
+      "id": "visual.rigs.shinobi_state_clips",
+      "domain": "visual",
+      "category": "rigs",
+      "path": "vault/visual/rigs/shinobi_state_clips.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "clip:idle_breath",
+        "clip:run_dash",
+        "clip:wall_cling_jump",
+        "clip:light_3hit_combo",
+        "clip:iaijutsu_unsheathe_slash",
+        "clip:aerial_kunai_volley",
+        "clip:smoke_parry_counter",
+        "clip:hit_stagger",
+        "clip:defeat_kneel"
+      ],
+      "tags": [
+        "combat",
+        "movement",
+        "60fps"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P2 02-shadow-shinobi-fighter",
+      "exports": [
+        "p2.STATE_TABLE",
+        "p2.evalState",
+        "p2.evalAllStates"
+      ],
+      "module_source": "packages/asset-vault/src/p2/states.ts",
+      "summary": "All 9 combat/movement state clips (idle, dash, wall jump, combo, iaijutsu, kunai volley, parry, stagger, kneel).",
+      "sha256": "fcb185a517783c18e9e3f593d8311d54fd73f55318c367e5fe2d97d8d8bd70c3",
+      "bytes": 1149
+    },
+    {
+      "id": "visual.rigs.shinobi_cloth",
+      "domain": "visual",
+      "category": "rigs",
+      "path": "vault/visual/rigs/shinobi_cloth.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "cloth:scarf",
+        "cloth:obi",
+        "cloth:verlet"
+      ],
+      "tags": [
+        "verlet",
+        "diagonal_rungs"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P2 02-shadow-shinobi-fighter",
+      "exports": [
+        "p2.shinobiWardrobe",
+        "p2.pinTable"
+      ],
+      "module_source": "packages/asset-vault/src/p2/cloth.ts",
+      "summary": "9/10-rung diagonal Verlet scarf and obi tails pinned to rig sockets.",
+      "sha256": "5138cd2fed9e596802f0b65641c57069718479d1e661222c0f77124a4ed346f2",
+      "bytes": 868
+    },
+    {
+      "id": "visual.props.shinobi_weapons",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/shinobi_weapons.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "weapon:katana",
+        "weapon:scabbard",
+        "weapon:kunai"
+      ],
+      "tags": [
+        "WeaponSpec"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P2 02-shadow-shinobi-fighter",
+      "exports": [
+        "p2.shinobiArsenal",
+        "p2.kunaiFlight"
+      ],
+      "module_source": "packages/asset-vault/src/p2/weapons.ts",
+      "summary": "Katana, hip scabbard and kunai WeaponSpecs plus fanned kunai flight.",
+      "sha256": "c5ff108fc1bc68f3abce7166b6ee58be8a8e7c5ceb55f19fbc8ab5660645cf94",
+      "bytes": 869
+    },
+    {
+      "id": "visual.props.mirror_bust",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/mirror_bust.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:mirror_bust",
+        "prop:bust",
+        "vfx:mask_shatter"
+      ],
+      "tags": [
+        "852_tri_face",
+        "voronoi_shards"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.bustMeshes"
+      ],
+      "module_source": "packages/asset-vault/src/p1/bust.ts",
+      "summary": "Monumental sculpted bust (852-tri face mask on ovoid head, lofted chest) with 46 rigid Voronoi mask shards and plinth.",
+      "sha256": "02a946e386976408c5f5aa791aaea3e9507dd979a05d38df7730f54c45d9c073",
+      "bytes": 906
+    },
+    {
+      "id": "visual.props.armillary_sphere",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/armillary_sphere.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:armillary_sphere"
+      ],
+      "tags": [
+        "turning_rings",
+        "bronze"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P4 04-autonomous-wildcard-b",
+      "exports": [
+        "p4.buildRings",
+        "p4.ringQuat"
+      ],
+      "module_source": "packages/asset-vault/src/p4/diorama.ts",
+      "summary": "Three turning armillary rings with jewel emission.",
+      "sha256": "5dd5076ce10dc164d5c62c6bf9b42749313db8fd4429356b799096150ced1e2e",
+      "bytes": 827
+    },
+    {
+      "id": "visual.props.crystal_obelisk_shards",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/crystal_obelisk_shards.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:crystal_obelisk",
+        "vfx:rigid_shards"
+      ],
+      "tags": [
+        "pre_fractured",
+        "24_shards"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P4 04-autonomous-wildcard-b",
+      "exports": [
+        "p4.buildShards",
+        "p4.shardInto"
+      ],
+      "module_source": "packages/asset-vault/src/p4/diorama.ts",
+      "summary": "Four crystal obelisks pre-fractured into 24 rigid hexahedral shards each.",
+      "sha256": "34b5a034cc8118b4ea702417e82fc27a20961ebdf384afef43a059990065b28a",
+      "bytes": 890
+    },
+    {
+      "id": "visual.props.founder_atelier_bust",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/founder_atelier_bust.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:founder_atelier_bust",
+        "prop:atelier_bust",
+        "prop:sculpture_bust"
+      ],
+      "tags": [
+        "portrait_sculpt",
+        "crease_contours",
+        "kit_gbuffer"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Group F Style-Max Wave",
+      "exports": [
+        "p5.buildFounderAtelierBust",
+        "p5.rasterizeFounderBustGbuffer"
+      ],
+      "module_source": "packages/asset-vault/src/p5/founderAtelierBust.ts",
+      "summary": "Watertight founder portrait sculpt with wavy curtain hair, classical shoulders, turned socle and stepped museum plinth; crease G-buffer.",
+      "sha256": "94435beafb5b3f422ada211fc32a763ead41fb9e5770324da522ac6f968a37cd",
+      "bytes": 1045
+    },
+    {
+      "id": "visual.props.zeus_helix_bust",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/zeus_helix_bust.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:zeus_helix_bust",
+        "prop:mythic_bust"
+      ],
+      "tags": [
+        "legacy_alias",
+        "crease_contours",
+        "kit_gbuffer"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Group F Style-Max Wave",
+      "exports": [
+        "p5.buildZeusHelixBust",
+        "p5.rasterizeZeusBustGbuffer"
+      ],
+      "module_source": "packages/asset-vault/src/p5/zeusHelixBust.ts",
+      "summary": "Legacy alias redirecting to visual.props.founder_atelier_bust (Founder Atelier Bust); crease G-buffer.",
+      "sha256": "dc27eab0d2447437d66f14ad40412e29d482afa1a8bbd6c989425533d3de49df",
+      "bytes": 952
+    },
+    {
+      "id": "visual.props.botanical_peony_stem",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/botanical_peony_stem.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:peony_stem",
+        "prop:botanical_flower"
+      ],
+      "tags": [
+        "tube_sweep",
+        "sway_phase",
+        "kit_gbuffer"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Group F Style-Max Wave",
+      "exports": [
+        "p5.buildPeonyBouquet",
+        "p5.rasterizePeonyGbuffer"
+      ],
+      "module_source": "packages/asset-vault/src/p5/peonyStemKit.ts",
+      "summary": "Three peonies on S-curved stems: ruffled cupped petal stacks, golden-angle stamens, sepals and folded leaves; swayPhase breeze loop.",
+      "sha256": "9598162a196160fbf526d7d754b7a6b0c714188e3de14d65808c62cba3a83af8",
+      "bytes": 980
+    },
+    {
+      "id": "visual.props.isometric_penrose_totem",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/isometric_penrose_totem.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:penrose_totem",
+        "arch:penrose_stairs"
+      ],
+      "tags": [
+        "isometric",
+        "impossible_figure",
+        "vector_poster"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Group F Style-Max Wave",
+      "exports": [
+        "p5.buildPenroseTotemSpec",
+        "p5.renderPenroseTotemGbuffer"
+      ],
+      "module_source": "packages/asset-vault/src/p5/penroseTotemKit.ts",
+      "summary": "Flat vector iso plinth with impossible 3-bar Penrose brick loop, eyeball orbs, ringed planets, vine and flaming chalice; poster + G-buffer, looping phase.",
+      "sha256": "e84ff1ec7baa8e46a04906b60c0fc2ae79d131f7da70e3bc5b66d71f01a7fc66",
+      "bytes": 1028
+    },
+    {
+      "id": "visual.props.winged_victory_statue",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/winged_victory_statue.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:winged_statue",
+        "prop:sculpture_mesh",
+        "mesh:winged_victory"
+      ],
+      "tags": [
+        "classical_statue",
+        "feathered_wings",
+        "kit_gbuffer",
+        "obj_export"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P6 Reference + Web Kit Wave (W4)",
+      "exports": [
+        "p6.buildWingedVictoryMeshes",
+        "p6.buildWingedVictoryImportedMesh",
+        "p6.wingedVictoryObjText",
+        "p6.rasterizeWingedVictoryGbuffer"
+      ],
+      "module_source": "packages/asset-vault/src/p6/wingedVictoryStatue.ts",
+      "summary": "Classical winged Victory sculpture with multi-tier feathered wings, wind-fluted chiton drapery, internal ribcage core for two-sided X-ray, and diagonal ceremonial sword.",
+      "sha256": "1f32fe8d10ea1f6b7c5954bb23e8a9c83cfaaf2f032d47c37295d73d9ae70278",
+      "bytes": 1180
+    },
+    {
+      "id": "visual.props.mechanical_primitives",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/mechanical_primitives.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:spur_gear",
+        "prop:planetary_gearset",
+        "prop:helical_spring",
+        "prop:dc_motor_core",
+        "prop:chuck_jaws"
+      ],
+      "tags": [
+        "involute_gears",
+        "planetary",
+        "helical_spring",
+        "flat_shaded",
+        "detmath"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+      "exports": [
+        "p6.buildSpurGearMesh",
+        "p6.buildInternalRingGearMesh",
+        "p6.buildHelicalSpringMesh",
+        "p6.buildMotorCoreMeshes",
+        "p6.buildChuckJawsMeshes",
+        "p6.buildPowerSystemMeshes",
+        "p6.buildDrillHousingClamshellMesh"
+      ],
+      "module_source": "packages/asset-vault/src/p6/mechanicalPrimitives.ts",
+      "summary": "Reusable deterministic mechanical primitives: involute-approximation spur and internal ring gears, helical compression spring, brushed DC motor core, 3-jaw chuck with fluted bit, 18650 power system and cutaway clamshell.",
+      "sha256": "5c7e9d616402e4ead46792ff15c3997aad5e96efdd402feb140d9a6428d23732",
+      "bytes": 1393
+    },
+    {
+      "id": "visual.props.cordless_drill_cutaway",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/cordless_drill_cutaway.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:cordless_drill",
+        "prop:drill_cutaway",
+        "mesh:cordless_drill"
+      ],
+      "tags": [
+        "cutaway",
+        "two_stage_planetary_16x",
+        "clutch_detents",
+        "kit_gbuffer",
+        "subsystem_spotlight"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+      "exports": [
+        "p6.buildCordlessDrillInternalMeshes",
+        "p6.buildCordlessDrillShellMeshes",
+        "p6.rasterizeCordlessDrillGbuffer",
+        "p6.evalDrillKinematics"
+      ],
+      "module_source": "packages/asset-vault/src/p6/cordlessDrillAssembly.ts",
+      "summary": "Cordless drill cutaway at the 60 fps kinematic pose: motor, two 4:1 planetary stages, slip clutch with detent balls, chuck jaws and 18V pack inside a peelable clamshell; ortho kit G-buffer.",
+      "sha256": "9d4203adfa48a3237a3470f87bd025f486942d8b5d22988ab7a73c4078736dd1",
+      "bytes": 1256
+    },
+    {
+      "id": "visual.vfx.mechanism_beat_kit",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/mechanism_beat_kit.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "vfx:mechanism_beat_clock",
+        "vfx:cutaway_particles",
+        "vfx:pitch_to_beat"
+      ],
+      "tags": [
+        "pitch_to_beat",
+        "slow_mo_clock",
+        "cutaway_particles",
+        "sample_exact_impulses",
+        "detmath"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+      "exports": [
+        "p6.buildMechanismBeatTimeline",
+        "p6.FREEHUB_BEAT_SPEC",
+        "p6.evalFreehubKinematics",
+        "p6.buildFreehubHudState",
+        "p6.renderCutawayParticlesRgba",
+        "renderPitchToBeatImpulseTrain"
+      ],
+      "module_source": "packages/asset-vault/src/p6/mechanismBeatClock.ts",
+      "summary": "Mechanism-as-Beat kit: a Pitch-to-Beat impulse clock that slows a 256 Hz mechanical buzz into a 120 BPM groove, freehub kinematic pose per frame, sample-exact impulse events and deterministic cutaway spark / torque-flow particle plates.",
+      "sha256": "da8856ad7d42c63561cb279ec364dc712823ca334f7f3f0ba3afd938b41fe34d",
+      "bytes": 1338
+    },
+    {
+      "id": "visual.vfx.engineering_hud_kit",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/engineering_hud_kit.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "hud:engineering_dashboard",
+        "hud:analog_tach",
+        "hud:step_sequencer"
+      ],
+      "tags": [
+        "retro_engineering_hud",
+        "analog_tach",
+        "step_sequencer",
+        "detmath"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+      "exports": [
+        "p6.renderEngineeringHudFrame"
+      ],
+      "module_source": "packages/asset-vault/src/p6/engineeringHudKit.ts",
+      "summary": "Retro Engineering HUD kit: transport label, title block, analog tachometer gauge and a lit-step pawl sequencer rendered deterministically over a cutaway frame.",
+      "sha256": "4587f2eb9ad59fceb6c898f483fd90118ac666818b002fd5b276769e31931f60",
+      "bytes": 1066
+    },
+    {
+      "id": "visual.props.bicycle_freehub_cutaway",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/bicycle_freehub_cutaway.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:bicycle_freehub",
+        "prop:ratchet_pawls",
+        "prop:cassette_sprockets",
+        "mesh:bicycle_freehub"
+      ],
+      "tags": [
+        "cutaway",
+        "ratchet_36_tooth",
+        "spring_pawls_x3",
+        "cassette_5_cog",
+        "kit_gbuffer",
+        "zone_spotlight"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+      "exports": [
+        "p6.buildFreehubInternalMeshes",
+        "p6.buildFreehubShellMeshes",
+        "p6.rasterizeFreehubGbuffer",
+        "p6.rotateAboutZ",
+        "p6.evalFreehubKinematics"
+      ],
+      "module_source": "packages/asset-vault/src/p6/bicycleFreehubAssembly.ts",
+      "summary": "Bicycle freehub cutaway at the 60 fps kinematic pose: face-on 36-tooth sawtooth ratchet ring, 3 spring-loaded steel pawls, driver body with pawl pockets, 12 chrome bearing balls, hollow thru-axle with lock ring and a stepped 5-cog cassette, inside a peelable cobalt hub shell; ortho kit G-buffer.",
+      "sha256": "0bb8f4f36fc353e278db115ae8cdf9e09703fdd5a92924820aa8d8e9d83485a0",
+      "bytes": 1417
+    },
+    {
+      "id": "audio.foley.freehub_pawl_snap",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/freehub_pawl_snap.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "foley:freehub_pawl_snap",
+        "foley:ratchet_pawl"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "mechanical",
+        "pawl_snap",
+        "steel_ping"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+      "exports": [
+        "renderFreehubPawlSnap"
+      ],
+      "summary": "Spring-loaded steel pawl snap: dry sub-12 ms click, 6.8 kHz hardened edge ping, damped 1.15 kHz aluminium hub body and air sparkle (0.12 s mono 48 kHz).",
+      "sha256": "b2d6f4f8192f210088b9625810cf48b98fc5cd776e6cb52f5bdaafee519f5acf",
+      "bytes": 11564
+    },
+    {
+      "id": "visual.props.tourbillon_escapement",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/tourbillon_escapement.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "prop:tourbillon_escapement",
+        "prop:swiss_lever_fork",
+        "prop:balance_hairspring",
+        "mesh:tourbillon_escapement"
+      ],
+      "tags": [
+        "horology",
+        "swiss_lever_3phase",
+        "club_tooth_15",
+        "breguet_hairspring",
+        "ruby_pallets",
+        "kit_gbuffer"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Calibre I Swiss Lever Tourbillon",
+      "exports": [
+        "p6.buildTourbillonInternalMeshes",
+        "p6.buildTourbillonBridgeMeshes",
+        "p6.rasterizeTourbillonGbuffer",
+        "p6.evalTourbillonKinematics",
+        "p6.tourbillonEscapementContactPoint"
+      ],
+      "module_source": "packages/asset-vault/src/p6/tourbillonAssembly.ts",
+      "summary": "Calibre I Swiss Lever Tourbillon cutaway at the 60 fps kinematic pose: 5 coupled strata (mainplate, cutaway mainspring barrel, 3-wheel going train, orbiting 3-arm tourbillon carriage with 15-tooth club-tooth escape wheel and crimson ruby pallet fork, and free-sprung balance wheel with radially breathing Breguet hairspring) plus peelable bridge shell.",
+      "sha256": "e1d703e9bbf1d8939d587b49c765cf7404c3e182c10e9c1cfa7db891e4bf325e",
+      "bytes": 1500
+    },
+    {
+      "id": "audio.foley.escapement_triple_tick",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/escapement_triple_tick.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "foley:escapement_triple_tick",
+        "foley:watch_escapement"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "mechanical",
+        "swiss_lever",
+        "ruby_impulse",
+        "triple_tick"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Calibre I Swiss Lever Tourbillon",
+      "exports": [
+        "renderEscapementTripleTick",
+        "renderTourbillonEscapementTrain"
+      ],
+      "summary": "Authentic 3-phase Swiss Lever escapement tick: sub-2 ms steel unlock click, 6.8/11.4 kHz synthetic ruby impulse ping, and 1.8 kHz banking-pin drop (0.14 s mono 48 kHz).",
+      "sha256": "faa524a0bf1266294d3065ca6d0f007b713ee6784eaba8b0cc39411e4470eea6",
+      "bytes": 13484
+    },
+    {
+      "id": "audio.foley.mainspring_wind_ratchet",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/mainspring_wind_ratchet.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "foley:mainspring_wind",
+        "foley:crown_ratchet"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "mechanical",
+        "crown_wind",
+        "horology_ratchet"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Calibre I Swiss Lever Tourbillon",
+      "exports": [
+        "renderMainspringWindRatchet"
+      ],
+      "summary": "Precision watchmaker crown mainspring winding ratchet: crisp rising-tension brass click train with damped case resonance (0.22 s mono 48 kHz).",
+      "sha256": "83723267b70041a7c3716945ac3702cc47b76c6db8b65b4e7cca4c2fd5998d04",
+      "bytes": 21164
+    },
+    {
+      "id": "audio.foley.dc_motor_whine",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/dc_motor_whine.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "foley:dc_motor_whine",
+        "foley:motor_whir"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "mechanical",
+        "commutator_256hz",
+        "brush_fizz"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+      "exports": [
+        "mechanicalAudio"
+      ],
+      "summary": "Brushed DC motor whine: 256 Hz commutator fundamental, armature-slot harmonics and 3.5-9 kHz brush fizz (0.28 s mono 48 kHz).",
+      "sha256": "78ab54bc967728576dcdbe311d45a76953ba6e8cc02898cf579efeb2bb87b546",
+      "bytes": 26924
+    },
+    {
+      "id": "audio.foley.clutch_ratchet_click",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/clutch_ratchet_click.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "foley:clutch_ratchet_click",
+        "foley:mechanical_click"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "mechanical",
+        "detent",
+        "steel_ping"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+      "exports": [
+        "mechanicalAudio"
+      ],
+      "summary": "Clutch detent snap: dry steel click, damped 480 Hz collar body and brief 10-16 kHz sparkle (0.14 s mono 48 kHz).",
+      "sha256": "e9b5eaf63a2d6559fd5379d261ba4cc2edb0c77508a79d8fa02200da19ef811e",
+      "bytes": 13484
+    },
+    {
+      "id": "audio.foley.chuck_jaw_ratchet",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/chuck_jaw_ratchet.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "foley:chuck_jaw_ratchet",
+        "foley:gear_mesh"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "mechanical",
+        "three_pulse",
+        "steel_overtones"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+      "exports": [
+        "mechanicalAudio"
+      ],
+      "summary": "Tight 3-pulse chuck-jaw ratchet at 5 / 60 / 115 ms with 2.8, 5.9 and 9.2 kHz steel overtones (0.18 s mono 48 kHz).",
+      "sha256": "5120f3ef77eced8b63ab0831eb70c2e39c38ad5ca15ff96bc18b63b3737be4f9",
+      "bytes": 17324
+    },
+    {
+      "id": "visual.props.calligraphy_seal",
+      "domain": "visual",
+      "category": "props",
+      "path": "vault/visual/props/calligraphy_seal.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "stamp:seal",
+        "typography:colophon"
+      ],
+      "tags": [
+        "5_stroke",
+        "vermilion"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P4 04-autonomous-wildcard-b",
+      "exports": [
+        "p4.stampSeal",
+        "p4.VERMILION"
+      ],
+      "module_source": "packages/asset-vault/src/p4/seal.ts",
+      "summary": "5-stroke calligraphy colophon seal stamper (relief and intaglio cuts, paper tooth).",
+      "sha256": "9ee56d2305fff01b2053a84aa9acf213248e2ca50c02019ec75f8ad08922a9ea",
+      "bytes": 871
+    },
+    {
+      "id": "visual.architecture.keystone_arch",
+      "domain": "visual",
+      "category": "architecture",
+      "path": "vault/visual/architecture/keystone_arch.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "arch:keystone_arch",
+        "arch:column",
+        "arch:plinth",
+        "arch:masonry"
+      ],
+      "tags": [
+        "voussoirs",
+        "lathe"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.buildArchitecture",
+        "p3.buildKeystone"
+      ],
+      "module_source": "packages/asset-vault/src/p3/architecture.ts",
+      "summary": "Nine-voussoir masonry arch with removable keystone, piers, imposts, plinth and two lathe-turned columns.",
+      "sha256": "2cc5e38e236259c538d1e97e9a66c395144d8717c6bbfda85bc14ae30c0cccb8",
+      "bytes": 963
+    },
+    {
+      "id": "visual.architecture.mirror_arch_pedestal",
+      "domain": "visual",
+      "category": "architecture",
+      "path": "vault/visual/architecture/mirror_arch_pedestal.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "arch:mirror_frame",
+        "arch:pedestal"
+      ],
+      "tags": [
+        "tube_sweep"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.mirrorArchMeshes",
+        "p1.MIRROR_ARCH"
+      ],
+      "module_source": "packages/asset-vault/src/p1/bust.ts",
+      "summary": "Arched mirror frame (swept tube) with mirror-glass fan.",
+      "sha256": "a012b6bea7af59340ade4c3ad623a7d3a2dd445260e99c6f5c48a4e342932c59",
+      "bytes": 867
+    },
+    {
+      "id": "visual.architecture.stepped_plinth",
+      "domain": "visual",
+      "category": "architecture",
+      "path": "vault/visual/architecture/stepped_plinth.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "arch:stepped_plinth",
+        "arch:dais"
+      ],
+      "tags": [
+        "octagonal"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P4 04-autonomous-wildcard-b",
+      "exports": [
+        "p4.buildStatic",
+        "p4.groundAt"
+      ],
+      "module_source": "packages/asset-vault/src/p4/diorama.ts",
+      "summary": "Stepped octagonal dais and pedestal with walkable height query.",
+      "sha256": "f6c842903d130274b9bd1c2fb33f04f7ec41b12ee111a2dd5557b1b82cfb2a22",
+      "bytes": 855
+    },
+    {
+      "id": "visual.environments.drafting_vault",
+      "domain": "visual",
+      "category": "environments",
+      "path": "vault/visual/environments/drafting_vault.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "env:drafting_vault",
+        "floor:checker"
+      ],
+      "tags": [
+        "ir:audio.ir.small_stone_chamber"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.buildArchitecture",
+        "p3.buildFloor"
+      ],
+      "module_source": "packages/asset-vault/src/p3/architecture.ts",
+      "summary": "Stone drafting-vault stage: arch kit on a subdivided checker floor; pairs with audio.ir.small_stone_chamber.",
+      "sha256": "946e496d149b97fd58eca193fb8c2df3a6afd5895ad37087a62eac246cf4125a",
+      "bytes": 938
+    },
+    {
+      "id": "visual.environments.sanctuary_island",
+      "domain": "visual",
+      "category": "environments",
+      "path": "vault/visual/environments/sanctuary_island.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "env:floating_island"
+      ],
+      "tags": [
+        "ir:audio.ir.small_stone_chamber"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P4 04-autonomous-wildcard-b",
+      "exports": [
+        "p4.buildStatic",
+        "p4.buildRings",
+        "p4.buildShards"
+      ],
+      "module_source": "packages/asset-vault/src/p4/diorama.ts",
+      "summary": "Floating octagonal sanctuary island with dais, armillary, mast and obelisks.",
+      "sha256": "ac92f722ca80f51e1384874d8b83f60e2057d289cded3f197f36914a313ac76f",
+      "bytes": 901
+    },
+    {
+      "id": "visual.environments.dreamscape_courtyard",
+      "domain": "visual",
+      "category": "environments",
+      "path": "vault/visual/environments/dreamscape_courtyard.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "env:dreamscape_courtyard",
+        "arch:pool_ladder",
+        "arch:keyhole_arch"
+      ],
+      "tags": [
+        "sun_shadow_mask",
+        "kit_gbuffer"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Group F Style-Max Wave",
+      "exports": [
+        "p5.buildDreamscapeCourtyard",
+        "p5.dreamscapeShadowScene",
+        "p5.rasterizeDreamscapeGbuffer"
+      ],
+      "module_source": "packages/asset-vault/src/p5/dreamscapeCourtyard.ts",
+      "summary": "Sunlit dreamscape courtyard: keyhole sea arch, rose colonnade, Escher stairs, sunk pool with brass ladder; analytic shadow scene.",
+      "sha256": "941554fd27f264e5e0f5262d07ce0c8fa81d4535a6b9d24c1edbca5d02b28a7a",
+      "bytes": 1065
+    },
+    {
+      "id": "visual.vfx.voronoi_glass_fracture",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/voronoi_glass_fracture.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "vfx:glass_fracture",
+        "vfx:screen_shatter"
+      ],
+      "tags": [
+        "screen_space"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.voronoiGlassFracture"
+      ],
+      "module_source": "packages/asset-vault/src/p1/voronoi.ts",
+      "summary": "Deterministic jittered-grid Voronoi glass fracture: release mask + crack-line glow.",
+      "sha256": "eb2f42ff27efaa425cfec00ece5090f6e08c4eac159c713963962b0720154ff1",
+      "bytes": 865
+    },
+    {
+      "id": "visual.vfx.keystone_shatter",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/keystone_shatter.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "vfx:shard_shatter"
+      ],
+      "tags": [
+        "reversible",
+        "cinema_gpu"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.buildKeystoneShards"
+      ],
+      "module_source": "packages/asset-vault/src/p3/architecture.ts",
+      "summary": "Closed-form reversible 3D Voronoi glass shatter (octahedral shards).",
+      "sha256": "31c0b60f1b3d060d75ef215879b317d10c9beda2196d65acf7f0ed0628574753",
+      "bytes": 831
+    },
+    {
+      "id": "visual.vfx.p6_master_strokes",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/p6_master_strokes.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "stroke:copperplate_oval",
+        "stroke:swan_neck_s",
+        "stroke:burin_swell",
+        "stroke:golden_spiral",
+        "stroke:deco_sunburst",
+        "contours:founder_bust",
+        "contours:zeus_bust",
+        "contours:peony_bouquet",
+        "contours:penrose_totem",
+        "contours:gothic_vault",
+        "contours:swallow_crane"
+      ],
+      "tags": [
+        "ref_stroke",
+        "contour_polylines",
+        "width_profile",
+        "lazy_cache"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P6 Reference + Web Kit Wave (W4)",
+      "exports": [
+        "p6.masterStrokes",
+        "p6.subjectContours",
+        "p6.burinSwell",
+        "p6.copperplateWidth",
+        "p6.resampleArc"
+      ],
+      "module_source": "packages/asset-vault/src/p6/strokes.ts",
+      "summary": "Master reference curves with analytic width profiles (copperplate oval + swan-neck S, burin swell, golden compass spiral, Deco sunburst) and lazily traced subject ContourPolylineSets for the contour spark reveal.",
+      "sha256": "bdc11edc13d43540a3825aa40363c3566e9b3fd6b4f11a6467a635661f53d3cb",
+      "bytes": 1401
+    },
+    {
+      "id": "visual.vfx.p6_intent_conductor",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/p6_intent_conductor.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "mocap:intent_snap",
+        "mocap:gesture_signals",
+        "vfx:contour_reveal_timing"
+      ],
+      "tags": [
+        "protractor",
+        "rotation_clamp_20deg",
+        "safe_zone_9x16",
+        "safe_zone_16x9"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P6 Reference + Web Kit Wave (W4)",
+      "exports": [
+        "p6.snapGestureToReference",
+        "p6.extractGestureSignals",
+        "p6.protractorMatch",
+        "p6.evalTimingAt"
+      ],
+      "module_source": "packages/asset-vault/src/p6/conductor.ts",
+      "summary": "Non-artist mocap intent snapping: keeps the human arc-length timing, chord/sweep, pinch gates and foley markers, swaps the squiggle for the Protractor-nearest master curve fitted to the safe zone.",
+      "sha256": "3a2aabd7293e45c1e1c32608a8d7d5abfbd5097605dd8dba36081620ffee8ad4",
+      "bytes": 1167
+    },
+    {
+      "id": "visual.vfx.p6_deterministic_webkit",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/p6_deterministic_webkit.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "web:tokens_v4",
+        "web:token_audit",
+        "web:layout_archetypes",
+        "web:scroll_techniques",
+        "web:showcase_raster"
+      ],
+      "tags": [
+        "design_system_v4",
+        "wcag_aa",
+        "scroll_A_E",
+        "zero_ai_raster"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P6 Reference + Web Kit Wave (W4)",
+      "exports": [
+        "p6.WEB_TOKENS",
+        "p6.toCss",
+        "p6.auditWebTokens",
+        "p6.layoutWebArchetype",
+        "p6.evalScrollTechnique",
+        "p6.rasterizeWebShowcaseRgba"
+      ],
+      "module_source": "packages/asset-vault/src/p6/webKit.ts",
+      "summary": "DESIGN_SYSTEM_V4 tokens + WCAG/vermilion-law audit, 7 responsive layout archetypes, scroll techniques A-E as exact frame state, and a deterministic desktop + mobile website RGBA renderer.",
+      "sha256": "9fe7f19885c4b9080377d784a4341dc091c18db90389a1a66b3a37e356ed52bc",
+      "bytes": 1236
+    },
+    {
+      "id": "visual.vfx.godot_cartridge_post",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/godot/cartridge_post.gdshader",
+      "origin": "deterministic_code",
+      "provides": [
+        "engine:godot_4.7.2",
+        "shader:godot_cartridge_post",
+        "shader:D20",
+        "shader:C12",
+        "shader:D17",
+        "shader:C15",
+        "shader:C14",
+        "shader:D16",
+        "shader:E21"
+      ],
+      "tags": [
+        "gdshader",
+        "forward_plus"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.GODOT_SHADER_FILES"
+      ],
+      "module_source": "packages/asset-vault/src/p3/godotShaders.ts",
+      "summary": "Seven Style Cartridge kernels (D20, C12, D17, C15, C14, D16, E21) as one Godot canvas_item post shader.",
+      "sha256": "4f6819bfe462a55c28dc5bd09ad96c794df9a07837feb33698cd2fc10973ed23",
+      "bytes": 9811
+    },
+    {
+      "id": "visual.vfx.godot_gbuffer",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/godot/gbuffer.gdshader",
+      "origin": "deterministic_code",
+      "provides": [
+        "engine:godot_4.7.2",
+        "shader:godot_gbuffer"
+      ],
+      "tags": [
+        "gdshader",
+        "forward_plus"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.GODOT_SHADER_FILES"
+      ],
+      "module_source": "packages/asset-vault/src/p3/godotShaders.ts",
+      "summary": "Unshaded G-buffer pass: view normal + part id + depth, optional affine vertex snapping.",
+      "sha256": "83a93dd45189d820df6247f668bb193671d5063fdf4ece1b2ec13572146392fb",
+      "bytes": 931
+    },
+    {
+      "id": "visual.vfx.godot_glass_cauchy",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/godot/glass_cauchy.gdshader",
+      "origin": "deterministic_code",
+      "provides": [
+        "engine:godot_4.7.2",
+        "shader:godot_glass_cauchy"
+      ],
+      "tags": [
+        "gdshader",
+        "forward_plus"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.GODOT_SHADER_FILES"
+      ],
+      "module_source": "packages/asset-vault/src/p3/godotShaders.ts",
+      "summary": "Dispersive glass, 3-wavelength Cauchy refraction.",
+      "sha256": "07ce07c9073c416901252fe3ca84482116233e0f5b1bce8ab0e3c352957220dd",
+      "bytes": 1260
+    },
+    {
+      "id": "visual.vfx.godot_beam_coaxial",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/godot/beam_coaxial.gdshader",
+      "origin": "deterministic_code",
+      "provides": [
+        "engine:godot_4.7.2",
+        "shader:godot_beam"
+      ],
+      "tags": [
+        "gdshader",
+        "forward_plus"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.GODOT_SHADER_FILES"
+      ],
+      "module_source": "packages/asset-vault/src/p3/godotShaders.ts",
+      "summary": "Additive coaxial volumetric beam on an open cylinder.",
+      "sha256": "48f4856ab6ca5c30159e1a5bedd4a377c7cea3f0ea6dec7c912891fbf5c8238c",
+      "bytes": 551
+    },
+    {
+      "id": "visual.vfx.godot_floor_checker",
+      "domain": "visual",
+      "category": "vfx",
+      "path": "vault/visual/vfx/godot/floor_checker.gdshader",
+      "origin": "deterministic_code",
+      "provides": [
+        "engine:godot_4.7.2",
+        "shader:godot_floor_checker"
+      ],
+      "tags": [
+        "gdshader",
+        "forward_plus"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "P3 03-autonomous-wildcard-a",
+      "exports": [
+        "p3.GODOT_SHADER_FILES"
+      ],
+      "module_source": "packages/asset-vault/src/p3/godotShaders.ts",
+      "summary": "World-space checker floor.",
+      "sha256": "9bccb75ef82c3a8eec212d1852aa7fb19a2926a6dc63e9966e2a397830e4a086",
+      "bytes": 423
+    },
+    {
+      "id": "music.patches.felt_piano",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/felt_piano.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:felt_piano"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.feltPiano"
+      ],
+      "module_source": "packages/asset-vault/src/p1/voices.ts",
+      "summary": "Felt piano: soft hammer, stiff-string inharmonic partials, upper partials die first.",
+      "sha256": "862cfbe821821d82c02084f644717465c1a8ca0344aec63d3b8e312eab153277",
+      "bytes": 842
+    },
+    {
+      "id": "music.patches.glass_bell",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/glass_bell.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:glass_bell"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.glassBell"
+      ],
+      "module_source": "packages/asset-vault/src/p1/voices.ts",
+      "summary": "Inharmonic glass bell (1, 2.76, 5.40, 8.93) with tremolo shimmer.",
+      "sha256": "4fc4b825509c1db0f6820c5512475d047aa924422e0c612c63c2540c41ab4218",
+      "bytes": 823
+    },
+    {
+      "id": "music.patches.heartbeat",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/heartbeat.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:heartbeat"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.heartbeat"
+      ],
+      "module_source": "packages/asset-vault/src/p1/voices.ts",
+      "summary": "Heartbeat sub pulse: phase-integrated 58 -> 40 Hz lub-dub with felt click.",
+      "sha256": "477df10130716a67c6cf4bc1c772f99b9c4b21ae8bb239f639529352bc026376",
+      "bytes": 829
+    },
+    {
+      "id": "music.patches.glass_pad",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/glass_pad.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:glass_pad"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "P1 01-nobody-knows-you-reel",
+      "exports": [
+        "p1.glassPad"
+      ],
+      "module_source": "packages/asset-vault/src/p1/voices.ts",
+      "summary": "Glass-organ pad tone with chorus width and slow integrated vibrato.",
+      "sha256": "61f2d852b4c7d2cb7d7a2f94e224d55a4a23450340b881e39eb83a2fd87e4281",
+      "bytes": 821
+    },
+    {
+      "id": "music.patches.warm_bass",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/warm_bass.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "music:bass",
+        "music:warm_bass",
+        "music:synth_bass"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "adaa",
+        "mono_sub"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Music Musicality Overhaul v2 (Slice 2 TONE-PITCHED)",
+      "module_source": "packages/sfx-foley/src/music/engine/inst/warmBass.ts",
+      "summary": "Warm mono bass v2: 30 Hz Butterworth HPF, ADAA waveshaping, post-LPF and 40 ms legato glide across Chrome/Noir/Gilded/Phosphor presets.",
+      "sha256": "44edf0f7b531789ef184481928ed087583876223940ed51536e6b22ea5448c62",
+      "bytes": 955
+    },
+    {
+      "id": "music.patches.unison_pulse",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/unison_pulse.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "music:lead",
+        "music:arp",
+        "music:unison_pulse"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "adaa",
+        "unison"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Music Musicality Overhaul v2 (Slice 2 TONE-PITCHED)",
+      "module_source": "packages/sfx-foley/src/music/engine/inst/warmUnison.ts",
+      "summary": "Warm asymmetric unison v2: 7/3-voice detuned pulse/saw synth with side-only stereo width, ADAA warmth and post-LPF across Chrome lead/arp and Noir braam.",
+      "sha256": "8f18c14c1206c6f2cb97a29cb39b4a55e0198bdf365462e1b83ecc15f3bf5310",
+      "bytes": 975
+    },
+    {
+      "id": "music.patches.supersaw_v2",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/supersaw_v2.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "music:supersaw",
+        "music:supersaw_v2",
+        "music:rave_lead",
+        "music:lead"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "polyblep",
+        "zdf_ladder",
+        "unison",
+        "mpe"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave M1 Flagship Synth (M1b)",
+      "module_source": "packages/sfx-foley/src/music/engine/inst/supersawV2.ts",
+      "summary": "Flagship 1..16-voice Supersaw v2: JP-8000 / linear / super_exp detune up to 100 cents, random or retrig-spread phases, per-voice HPF, mono sub, 220 Hz side-HPF width, svf2/ladder4 filter, LFO/ModRoute matrix and MPE pitchBend & timbre.",
+      "sha256": "362d47651635c1ea6bdc2216730cc7c63fd4dcad261affa297894e54485434a3",
+      "bytes": 1092
+    },
+    {
+      "id": "music.patches.wavetable_synth",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/wavetable_synth.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "music:wavetable",
+        "music:morph_lead",
+        "music:pad"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "mipmapped",
+        "zdf_ladder",
+        "wavefolder",
+        "mpe"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave M1 Flagship Synth (M1b)",
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetable.ts",
+      "summary": "Flagship 11-octave mipmapped wavetable synth: Hermite phase interpolation, linear frame morph, bend/sync/fm/fold phase warp, ADAA wavefolder, 1..16-voice unison, ADSR/MSEG, LFO/ModRoute matrix, MPE, svf2/ladder4 filter; vaulted recipes or SHA-256 pinned external .wt/.wav banks.",
+      "sha256": "5700ffd3bc980a4bda52ece215ca9e28e520ecb262da2a6b4e6f18457bdccd41",
+      "bytes": 1123
+    },
+    {
+      "id": "music.wavetables.flagship_banks",
+      "domain": "music",
+      "category": "wavetables",
+      "path": "vault/music/wavetables/flagship_banks.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "wavetable:chrome_glass",
+        "wavetable:acid_morph",
+        "wavetable:vocal_formant",
+        "wavetable:hyper_prism",
+        "wavetable:sub_organ"
+      ],
+      "tags": [
+        "mipmapped",
+        "band_limited",
+        "48k",
+        "16_frames",
+        "11_mips",
+        "radix2_ifft"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave M1 Flagship Synth (M1b)",
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableBank.ts",
+      "summary": "Five deterministic 16-frame, 11-octave mipmapped band-limited wavetable banks (chrome_glass, acid_morph, vocal_formant, hyper_prism, sub_organ) resynthesized from closed-form detMath spectra by radix-2 IFFT.",
+      "sha256": "e25316f2f119b6180b0a94a48c42b991a5bc28ab4df2db0b32c31393f4d38b8f",
+      "bytes": 1143
+    },
+    {
+      "id": "music.wavetables.hyper_saw_morph",
+      "domain": "music",
+      "category": "wavetables",
+      "path": "vault/music/wavetables/hyper_saw_morph.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "wavetable:hyper_saw_morph",
+        "wavetable:hyper_saw",
+        "music:rave_lead"
+      ],
+      "tags": [
+        "harmonic_recipe",
+        "mipmapped_11_octave",
+        "radix2_ifft",
+        "48k",
+        "srave"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "WAVETABLE_RECIPES.hyper_saw_morph"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableRecipes.ts",
+      "summary": "Soft rounded saw -> full saw -> presence-boosted, phase-scattered hyper saw; 32 frames.",
+      "sha256": "d893f4cba7fb40a0f5ee00157cc23570a638cd49d335fafad992bbadfabcea04",
+      "bytes": 1792
+    },
+    {
+      "id": "music.wavetables.acid_reese_fold",
+      "domain": "music",
+      "category": "wavetables",
+      "path": "vault/music/wavetables/acid_reese_fold.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "wavetable:acid_reese_fold",
+        "wavetable:acid",
+        "wavetable:reese",
+        "music:rave_bass"
+      ],
+      "tags": [
+        "harmonic_recipe",
+        "mipmapped_11_octave",
+        "radix2_ifft",
+        "48k",
+        "srave"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "WAVETABLE_RECIPES.acid_reese_fold"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableRecipes.ts",
+      "summary": "Hollow square -> acid squelch with a climbing resonant bump -> odd-heavy folded reese grit; 32 frames.",
+      "sha256": "ee5cdb862dc304f67ef35070d604fe3ab49a5873abcb3f43d6af098fa50c6f61",
+      "bytes": 1830
+    },
+    {
+      "id": "music.wavetables.glass_formant_arp",
+      "domain": "music",
+      "category": "wavetables",
+      "path": "vault/music/wavetables/glass_formant_arp.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "wavetable:glass_formant_arp",
+        "wavetable:formant",
+        "wavetable:glass",
+        "music:rave_arp"
+      ],
+      "tags": [
+        "harmonic_recipe",
+        "mipmapped_11_octave",
+        "radix2_ifft",
+        "48k",
+        "srave"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "WAVETABLE_RECIPES.glass_formant_arp"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableRecipes.ts",
+      "summary": "Glassy vowel formant sweep (oo -> ah -> ee) over a thin series with glass partials; 24 frames.",
+      "sha256": "aaade5e943b7cd05b3638ab3334a190288621e5c2a0aeb11ae9009e273baf0f6",
+      "bytes": 2652
+    },
+    {
+      "id": "music.wavetables.digital_bell_sync",
+      "domain": "music",
+      "category": "wavetables",
+      "path": "vault/music/wavetables/digital_bell_sync.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "wavetable:digital_bell_sync",
+        "wavetable:bell",
+        "wavetable:sync",
+        "music:rave_lead"
+      ],
+      "tags": [
+        "harmonic_recipe",
+        "mipmapped_11_octave",
+        "radix2_ifft",
+        "48k",
+        "srave"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "WAVETABLE_RECIPES.digital_bell_sync"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableRecipes.ts",
+      "summary": "Narrow bell peak marching up the harmonic series, the spectral signature of a swept hard sync; 32 frames.",
+      "sha256": "fabb3e3590375b7deef1a63d162ed7fc21fa9f258e3e2aa591651c760df0f162",
+      "bytes": 2112
+    },
+    {
+      "id": "music.patches.rave_supersaw",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/rave_supersaw.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:rave_supersaw",
+        "music:srave",
+        "music:supersaw",
+        "music:rave_lead",
+        "music:lead"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "srave",
+        "unison_16",
+        "jp8k",
+        "zdf_ladder",
+        "mpe"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "SRAVE_VAULT_PATCHES.rave_supersaw"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/supersawV2.ts",
+      "summary": "S-rave anthem: 16-voice JP-8000 supersaw v2, 0.7 side width, mono sub, ladder cutoff breathing on a 1-bar LFO, MPE timbre -> detune.",
+      "sha256": "3122bdc199cde5b678321bd3831a1fc97f7a6c3a709622db172abaee9d20d84d",
+      "bytes": 1789
+    },
+    {
+      "id": "music.patches.rave_wt_lead",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/rave_wt_lead.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:rave_wt_lead",
+        "music:srave",
+        "music:wavetable",
+        "music:rave_lead",
+        "music:lead"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "srave",
+        "wavetable:hyper_saw_morph",
+        "phase_warp_bend",
+        "zdf_ladder",
+        "mpe"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "SRAVE_VAULT_PATCHES.rave_wt_lead"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/wavetable.ts",
+      "summary": "S-rave wavetable lead on hyper_saw_morph: env-swept morph, bend warp, 5-voice super_exp unison, macro-gated 8th-note vibrato.",
+      "sha256": "25612dbc4415ab0dbaeff49131902d41ff9dec78f3b1c999eba84e4ca1ca0348",
+      "bytes": 1880
+    },
+    {
+      "id": "music.patches.rave_arp_pluck",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/rave_arp_pluck.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:rave_arp_pluck",
+        "music:srave",
+        "music:arp",
+        "music:pluck",
+        "music:rave_arp"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "srave",
+        "patch_version_2",
+        "svf2",
+        "mseg"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave M1b Flagship Synth + S-rave vault",
+      "exports": [
+        "SRAVE_VAULT_PATCHES.rave_arp_pluck"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/subtractive.ts",
+      "summary": "S-rave arp pluck: subtractive patchVersion 2 pulse-morph through the SVF with an MSEG pluck and tension-gated 16th S&H filter.",
+      "sha256": "932e998adf5ba401d36566966cfa27ec5169e8632eb4fda189472ab576347cfe",
+      "bytes": 2204
+    },
+    {
+      "id": "audio.impacts.sub_drop_85_30",
+      "domain": "audio",
+      "category": "impacts",
+      "path": "vault/audio/impacts/sub_drop_85_30_mono_48k16.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "impact:sub_drop",
+        "impact_layer:sub"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "16bit",
+        "S2_layer_4"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave 2 Slice 3",
+      "exports": [
+        "renderSubDrop"
+      ],
+      "module_source": "packages/asset-vault/src/audio.ts",
+      "summary": "S2 layer 4: phase-locked strictly-mono sub drop 85 -> 30 Hz, 340 ms (1-channel WAV, S/M = -inf).",
+      "sha256": "77d95f0a7ce87e0f259a27d2e6e743f3e64e8d38199320501e367130371907e2",
+      "bytes": 32684
+    },
+    {
+      "id": "audio.ir.small_stone_chamber",
+      "domain": "audio",
+      "category": "ir",
+      "path": "vault/audio/ir/small_stone_chamber_stereo_48k16.wav",
+      "origin": "deterministic_dsp",
+      "provides": [
+        "ir:stone_room",
+        "ir:stereo"
+      ],
+      "tags": [
+        "stereo",
+        "decorrelated",
+        "rt60_low_0.3s_mid_0.2s_high_0.1s",
+        "48k",
+        "16bit"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Wave 2 Slice 3",
+      "exports": [
+        "renderStoneChamberIr"
+      ],
+      "module_source": "packages/asset-vault/src/audio.ts",
+      "summary": "Decorrelated stereo stone-chamber IR with frequency-dependent RT60 (lows ring longest, air dies first), 170 ms.",
+      "sha256": "a7d5b0c73301bbe55ebe1d8e88ed8e56796b8eb71edce80ec48715d20e5f2a71",
+      "bytes": 32684
+    },
+    {
+      "id": "audio.foley.pen_scratch",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/pen_scratch_mono_48k24.wav",
+      "origin": "human_recording",
+      "provides": [
+        "foley:pen_scratch",
+        "foley:pen_on_paper"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "24bit",
+        "human_recording",
+        "paper",
+        "scratch",
+        "transient"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "real human foley performance, studio-original take; peak-transient window trim, mono downmix and linear fades only, no generative weights"
+      },
+      "source": "Sakugra IRL demo video stage 2 take shot1_pen_scratch_1.wav @ 53-220 ms",
+      "summary": "Real pen nib scratching paper: 167 ms peak-transient excerpt (mono 48 kHz / 24-bit).",
+      "sha256": "df6f7d483172dd8003c60fc3bc6d4ce3601d0020c74c4970826048227008e440",
+      "bytes": 24044
+    },
+    {
+      "id": "audio.foley.brush_swatter",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/brush_swatter_mono_48k24.wav",
+      "origin": "human_recording",
+      "provides": [
+        "foley:brush_swatter",
+        "foley:swish"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "24bit",
+        "human_recording",
+        "cloth",
+        "swish",
+        "transient"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "real human foley performance, studio-original take; peak-transient window trim, mono downmix and linear fades only, no generative weights"
+      },
+      "source": "Sakugra IRL demo video stage 2 take shot3_swatter_brush_1.wav @ 585-752 ms",
+      "summary": "Real brush / swatter swish: 167 ms peak-transient excerpt (mono 48 kHz / 24-bit).",
+      "sha256": "e62cc0e24ee3252b4f48cb3d1c2fd95c6a2fad96a648d597f3513c24d7779e44",
+      "bytes": 24044
+    },
+    {
+      "id": "audio.foley.paper_crumple",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/paper_crumple_mono_48k24.wav",
+      "origin": "human_recording",
+      "provides": [
+        "foley:paper_crumple",
+        "foley:paper"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "24bit",
+        "human_recording",
+        "paper",
+        "crumple",
+        "transient"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "real human foley performance, studio-original take; peak-transient window trim, mono downmix and linear fades only, no generative weights"
+      },
+      "source": "Sakugra IRL demo video stage 2 take shot4_paper_crumple_1.wav @ 623-789 ms",
+      "summary": "Real paper crumple: 167 ms peak-transient excerpt (mono 48 kHz / 24-bit).",
+      "sha256": "fa23b27ef73758bc5f4012540202400fea74314d2533ca0d03076e4c6ed4b301",
+      "bytes": 24044
+    },
+    {
+      "id": "audio.foley.landing_thump",
+      "domain": "audio",
+      "category": "foley",
+      "path": "vault/audio/foley/landing_thump_mono_48k24.wav",
+      "origin": "human_recording",
+      "provides": [
+        "foley:landing_thump",
+        "impact_layer:body"
+      ],
+      "tags": [
+        "mono",
+        "48k",
+        "24bit",
+        "human_recording",
+        "impact",
+        "thump",
+        "transient"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "real human foley performance, studio-original take; peak-transient window trim, mono downmix and linear fades only, no generative weights"
+      },
+      "source": "Sakugra IRL demo video stage 2 take shot4_landing_thump_IMG_8753.wav @ 200-367 ms",
+      "summary": "Real paper-ball landing thump: 167 ms peak-transient excerpt (mono 48 kHz / 24-bit), usable as an S2 body layer.",
+      "sha256": "5d3e00dd7209e2ef4bbe7bdc022511fdf4a2db7e476569cc333c787cc123d0e2",
+      "bytes": 24044
+    }
+  ]
+}

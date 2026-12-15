@@ -1,0 +1,800 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// 256-byte std140 uniform block (16 x vec4 = 64 floats) matching sakugra_vk_march.cpp
+layout(std140, binding = 0) uniform Params {
+  vec4 u0;  // x=width, y=height, z=frame, w=startFrame
+  vec4 u1;  // x=fps, y=bpm, z=kick, w=bass
+  vec4 u2;  // x=rms, y=roadBend (0..1 Inception sky curve), z=dispersion (0..2), w=tunnelMix (0..1 Escher 360 tunnel)
+  vec4 u3;  // x=cameraYaw, y=cameraPitch, z=cameraZoom, w=exposure
+  vec4 u4;  // x=mid, y=high, z=paletteShift (0=amber/vermilion, 1=cyan/magenta), w=snareFlash
+  vec4 u5;  // x=waterRippleAmp, y=seed, z=ringSpin, w=speedPhase
+  vec4 u6;  // x=actProgress, y=cameraRoll, z=printStyleMix (0..1 Copperplate/Riso), w=horizonGlow
+  vec4 u7;  // x=speedLineMix (0..1 Climax margin speedlines), y=anamorphicAmp, z=godRayAmp, w=halftoneStrength
+  vec4 u8;
+  vec4 u9;
+  vec4 u10;
+  vec4 u11;
+  vec4 u12;
+  vec4 u13;
+  vec4 u14;
+  vec4 u15;
+};
+
+layout(std430, binding = 1) buffer DiffuseOut { uint diffuseRgba[]; };
+layout(std430, binding = 2) buffer NormalOut  { uint normalRgba[]; };
+layout(std430, binding = 3) buffer DepthOut   { float depthOut[]; };
+layout(std430, binding = 4) buffer PartOut    { uint partIds[]; };
+
+const float PI  = 3.14159265359;
+const float TAU = 6.28318530718;
+
+const uint PART_SKY    = 0u;
+const uint PART_ROAD   = 1u;
+const uint PART_PYLON  = 2u;
+const uint PART_RING   = 3u;
+const uint PART_ORB    = 4u;
+const uint PART_ARCH   = 5u;
+const uint PART_TRIM   = 6u; // Metallic brass/chrome astrolabe trim & orbiting prism satellites
+
+const vec3 HERO_POS = vec3(0.0, 0.52, -7.2);
+
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float hash11(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fract(p);
+}
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+float sdTorusXY(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xy) - t.x, p.z);
+  return length(q) - t.y;
+}
+
+// Beveled architectural/horological octagonal-section ring for crisp facet highlights
+float sdBevelRingXY(vec3 p, float R, float rx, float rz) {
+  vec2 q = abs(vec2(length(p.xy) - R, p.z));
+  float dBox = max(q.x - rx, q.y - rz);
+  float dCham = (q.x + q.y - (rx + rz) * 0.80) * 0.70710678;
+  return max(dBox, dCham) - 0.012;
+}
+
+float sdOcta(vec3 p, float s) {
+  p = abs(p);
+  return (p.x + p.y + p.z - s) * 0.57735027;
+}
+
+// Inception-style smooth upward spatial bend of the world ahead of the viewer (z < 0 is forward)
+vec3 bendWorld(vec3 p) {
+  float bend = clamp(u2.y, 0.0, 1.5);
+  float dz = max(0.0, -p.z - 2.0);
+  p.y -= bend * 0.0115 * dz * dz;
+  float tw = clamp(u2.w, 0.0, 1.0) * 0.018 * dz;
+  if (tw > 0.0001) {
+    p.xy *= rot2(sin(u5.w * 0.14) * tw);
+  }
+  return p;
+}
+
+// Palette: Warm Amber/Vermilion/Gold (Act I) -> Electric Cyan/Magenta/Cobalt (Act II/III)
+vec3 accentPrimary() {
+  float ps = clamp(u4.z, 0.0, 1.0);
+  return mix(vec3(1.00, 0.54, 0.18), vec3(0.12, 0.92, 1.00), ps);
+}
+
+vec3 accentSecondary() {
+  float ps = clamp(u4.z, 0.0, 1.0);
+  return mix(vec3(0.92, 0.22, 0.28), vec3(0.98, 0.22, 0.62), ps);
+}
+
+vec3 accentMetal() {
+  float ps = clamp(u4.z, 0.0, 1.0);
+  return mix(vec3(0.95, 0.74, 0.42), vec3(0.74, 0.86, 1.00), ps);
+}
+
+// Precision Astronomical Astrolabe Hero (hierarchical detail strictly inside clean silhouette!)
+vec2 mapHero(vec3 p) {
+  vec3 q = p - HERO_POS;
+  float spin = u5.z;
+  float kick = clamp(u1.z, 0.0, 1.5);
+
+  // 1) Outer Carved Armillary Optical Glass Ring (beveled profile + 72 degree ticks)
+  vec3 q1 = q;
+  q1.xz *= rot2(sin(spin * 0.45) * 0.26);
+  q1.yz *= rot2(cos(spin * 0.35) * 0.14);
+  float rOuter = 1.38 + 0.05 * kick;
+  float ang1 = atan(q1.y, q1.x);
+  float tickNotch = 0.007 * smoothstep(0.75, 0.98, cos(ang1 * 72.0));
+  float ringOuter = sdBevelRingXY(q1, rOuter, 0.125, 0.105) + tickNotch;
+
+  // Dual slim recessed metallic trim rails hugging outer ring + 12 cardinal gear-tooth lugs
+  float trimRailA = sdTorusXY(q1 - vec3(0.0, 0.0, 0.095), vec2(rOuter + 0.025, 0.020));
+  float trimRailB = sdTorusXY(q1 + vec3(0.0, 0.0, 0.095), vec2(rOuter + 0.025, 0.020));
+  float sector12 = TAU / 12.0;
+  float a12 = mod(ang1 + 0.5 * sector12, sector12) - 0.5 * sector12;
+  vec3 qLug = vec3(length(q1.xy) * cos(a12) - (rOuter + 0.14), length(q1.xy) * sin(a12), q1.z);
+  float dLugs = sdBox(qLug, vec3(0.055, 0.026, 0.048)) - 0.006;
+
+  // 4 sculpted cardinal refractive diamond clasps on the outer ring
+  vec3 qa = q1;
+  qa.xy = abs(qa.xy);
+  if (qa.y > qa.x) qa.xy = qa.yx;
+  float gemClasp = sdOcta(qa - vec3(rOuter, 0.0, 0.0), 0.23);
+
+  // 2) Second Counter-Rotating Meridian Gimbal Ring (with 24 vernier notches)
+  vec3 q2 = q;
+  q2.xz *= rot2(-spin * 0.62);
+  q2.xy *= rot2(spin * 0.30);
+  float ang2 = atan(q2.y, q2.x);
+  float tick2 = 0.004 * smoothstep(0.80, 0.98, cos(ang2 * 24.0));
+  float ringMid = sdBevelRingXY(q2, 1.02, 0.058, 0.048) + tick2;
+
+  // 3) Third Inner Fast Equator Filament Ring + 6 Orbiting Micro-Prism Satellites
+  vec3 q3 = q;
+  q3.yz *= rot2(spin * 0.95);
+  q3.xz *= rot2(spin * 0.52);
+  float ringInner = sdTorusXY(q3, vec2(0.75, 0.022));
+  float ang3 = atan(q3.y, q3.x);
+  float sector6 = TAU / 6.0;
+  float a6 = mod(ang3 + 0.5 * sector6, sector6) - 0.5 * sector6;
+  vec3 qSat = vec3(length(q3.xy) * cos(a6) - 0.75, length(q3.xy) * sin(a6), q3.z);
+  float dSats = sdOcta(qSat, 0.072);
+
+  // 4) Central Sculpted Meridian / Faceted Crystal Core
+  float pulse = 0.48 + 0.05 * kick + 0.025 * clamp(u2.x, 0.0, 1.5);
+  float sph = length(q) - pulse;
+  vec3 qr = q;
+  qr.xz *= rot2(spin * 0.85);
+  qr.xy *= rot2(spin * 0.48);
+  float oct = sdOcta(qr, pulse * 1.44);
+  float dOrb = mix(sph, oct, clamp(u2.w * 0.72, 0.0, 0.72));
+
+  // Combine glass vs trim vs orb with clean Part IDs
+  float dGlass = min(min(ringOuter, ringMid), gemClasp);
+  float dTrim = min(min(min(trimRailA, trimRailB), dLugs), min(ringInner, dSats));
+
+  vec2 best = vec2(dGlass, float(PART_RING));
+  if (dTrim < best.x) best = vec2(dTrim, float(PART_TRIM));
+  if (dOrb < best.x) best = vec2(dOrb, float(PART_ORB));
+  return best;
+}
+
+// Stepped Art-Deco Brutalist Monoliths, Curb Stanchions & Act III Ribbed Cathedral Viaduct Tunnel
+vec2 mapEnvironment(vec3 p) {
+  vec3 q = bendWorld(p);
+  float roadY = -1.85;
+  float dRoad = q.y - roadY;
+  float dBest = dRoad;
+  float mat = float(PART_ROAD);
+
+  // Receding stepped Art-Deco monoliths along x = +-3.68 (wide corridor, never blocks center!)
+  float spacing = 5.2;
+  float zScroll = q.z - u5.w * 7.5;
+  float zCell = mod(zScroll + 0.5 * spacing, spacing) - 0.5 * spacing;
+
+  float ax = abs(q.x);
+  // Main fluted basalt shaft
+  vec3 pTower = vec3(ax - 3.72, q.y - 0.65, zCell);
+  float dShaft = sdBox(pTower, vec3(0.36, 2.60, 0.42)) - 0.025;
+  // Recessed vertical architectural flutes along the tower shaft
+  float fluteZ = smoothstep(0.15, 0.75, cos(zCell * 18.0)) * 0.022 * step(abs(zCell), 0.34);
+  dShaft += fluteZ;
+
+  // Stepped Art-Deco ziggurat crown & heavy brutalist base plinth
+  float dCrown = sdBox(vec3(ax - 3.80, q.y - 3.35, zCell), vec3(0.24, 0.38, 0.28)) - 0.02;
+  float dSpire = sdBox(vec3(ax - 3.86, q.y - 3.92, zCell), vec3(0.11, 0.32, 0.14)) - 0.01;
+  float dBase  = sdBox(vec3(ax - 3.55, q.y - (roadY + 0.32), zCell), vec3(0.54, 0.34, 0.56)) - 0.02;
+  float dPylon = min(min(dShaft, dBase), min(dCrown, dSpire));
+
+  // Beveled continuous highway curb rail + rhythmic stanchion bollards every 2.6 units
+  float dCurb = sdBox(vec3(ax - 2.66, q.y - (roadY + 0.11), zCell), vec3(0.10, 0.11, spacing * 0.5)) - 0.015;
+  float zBoll = mod(zScroll + 1.3, 2.6) - 1.3;
+  float dBoll = sdBox(vec3(ax - 2.62, q.y - (roadY + 0.28), zBoll), vec3(0.06, 0.16, 0.06)) - 0.01;
+  dPylon = min(dPylon, min(dCurb, dBoll));
+
+  if (dPylon < dBest) {
+    dBest = dPylon;
+    mat = float(PART_PYLON);
+  }
+
+  // Act III Overhead Ribbed Cathedral-Viaduct Tunnel Arches (with angled corner haunch braces!)
+  float tun = clamp(u2.w, 0.0, 1.0);
+  if (tun > 0.02) {
+    float archW = mix(5.8, 3.85, tun);
+    float archH = archW * 0.92;
+    vec3 pArch = vec3(q.x, q.y - 0.35, zCell);
+    // Primary stepped octagonal portal rib
+    float outerRect = max(abs(pArch.x) - archW, abs(pArch.y) - archH);
+    float innerRect = max(abs(pArch.x) - (archW - 0.34), abs(pArch.y) - (archH - 0.34));
+    // Diagonal Art-Deco corner haunch cut
+    float cornerHaunch = (abs(pArch.x) + abs(pArch.y)) - (archW + archH - 1.15);
+    float innerOpening = max(innerRect, cornerHaunch);
+    float frame2d = max(outerRect, -innerOpening);
+    float dArchMain = max(frame2d, abs(pArch.z) - 0.20) - 0.015;
+    // Secondary thin inner structural flange rib
+    float outerSub = max(abs(pArch.x) - (archW - 0.30), abs(pArch.y) - (archH - 0.30));
+    float innerSub = max(abs(pArch.x) - (archW - 0.44), abs(pArch.y) - (archH - 0.44));
+    float dArchFlange = max(max(outerSub, -innerSub), abs(pArch.z) - 0.08);
+    float dArch = min(dArchMain, dArchFlange);
+    dArch = max(dArch, q.z + 1.2);
+    if (dArch < dBest) {
+      dBest = dArch;
+      mat = float(PART_ARCH);
+    }
+  }
+
+  return vec2(dBest, mat);
+}
+
+vec2 mapScene(vec3 p, bool includeHero) {
+  vec2 res = mapEnvironment(p);
+  if (includeHero) {
+    vec2 h = mapHero(p);
+    if (h.x < res.x) res = h;
+  }
+  return res;
+}
+
+vec3 calcNormal(vec3 p, bool includeHero) {
+  const float e = 0.0022;
+  vec2 h = vec2(e, -e);
+  return normalize(
+    h.xyy * mapScene(p + h.xyy, includeHero).x +
+    h.yyx * mapScene(p + h.yyx, includeHero).x +
+    h.yxy * mapScene(p + h.yxy, includeHero).x +
+    h.xxx * mapScene(p + h.xxx, includeHero).x
+  );
+}
+
+// Expanding concentric raindrop ripple height gradient on the wet mirror causeway
+vec2 rainRippleNormal(vec2 p, float t) {
+  vec2 acc = vec2(0.0);
+  for (int layer = 0; layer < 2; ++layer) {
+    float scale = (layer == 0) ? 1.85 : 3.20;
+    vec2 g = p * scale;
+    vec2 id = floor(g);
+    vec2 gv = fract(g) - 0.5;
+    vec2 rnd = hash22(id + float(layer) * 31.7);
+    float phase = fract(t * (0.48 + 0.35 * rnd.x) + rnd.y);
+    vec2 d = gv - (rnd - 0.5) * 0.45;
+    float dist = length(d) + 1e-4;
+    float radius = phase * 0.48;
+    float env = smoothstep(0.0, 0.06, phase) * (1.0 - phase) * exp(-abs(dist - radius) * 28.0);
+    float wave = sin((dist - radius) * 58.0) * env;
+    acc += (d / dist) * wave;
+  }
+  return acc;
+}
+
+// Velvet Midnight Sky + Silhouetted Distant Mega-Spire Skyline + Subtle Celestial Meridian Arcs
+vec3 evalSky(vec3 rd) {
+  float ps = clamp(u4.z, 0.0, 1.0);
+  vec3 zenith = mix(vec3(0.002, 0.003, 0.011), vec3(0.003, 0.002, 0.015), ps);
+  vec3 midSky = mix(vec3(0.011, 0.010, 0.032), vec3(0.014, 0.007, 0.040), ps);
+  float elev = clamp(rd.y * 1.60 + 0.03, 0.0, 1.0);
+  vec3 col = mix(midSky, zenith, pow(elev, 0.68));
+
+  // Stylized high-altitude atmospheric cloud strata (subtle horizontal brushed wisps)
+  if (rd.y > 0.03) {
+    vec2 cuv = vec2(rd.x / (rd.y + 0.25) * 1.8 + u5.w * 0.03, rd.y * 8.5);
+    float c1 = noise2(cuv) * 0.65 + noise2(cuv * 2.4 + 4.1) * 0.35;
+    float cloudBand = smoothstep(0.52, 0.85, c1) * exp(-abs(rd.y - 0.14) * 7.5);
+    col += mix(accentSecondary(), accentPrimary(), 0.35) * cloudBand * 0.085;
+  }
+
+  // Crisp glowing horizon laser-band
+  float hor = exp(-abs(rd.y - 0.015) * 24.0);
+  float horWide = exp(-abs(rd.y - 0.022) * 8.2);
+  float glowBoost = clamp(u6.w, 0.5, 2.0);
+  col += accentSecondary() * horWide * 0.18 * glowBoost;
+  col += accentPrimary() * hor * 0.44 * glowBoost;
+
+  // Stylized graphic celestial constellation / astrolabe hairline arcs in the upper sky (subtle Sakugra craft!)
+  if (rd.y > 0.08) {
+    vec2 skyP = vec2(rd.x, rd.y - 0.08);
+    float rSky = length(skyP);
+    float arc1 = smoothstep(0.0024, 0.0005, abs(rSky - 0.36)) * smoothstep(0.06, 0.16, rd.y);
+    float arc2 = smoothstep(0.0018, 0.0004, abs(rSky - 0.52)) * smoothstep(0.10, 0.22, rd.y);
+    float tickSky = smoothstep(0.88, 0.99, cos(atan(skyP.y, skyP.x) * 36.0));
+    col += accentMetal() * (arc1 * 0.08 + arc2 * 0.055 * (0.4 + 0.6 * tickSky));
+  }
+
+  // Distant two-layer silhouetted mountain & Art-Deco mega-spire skyline along the horizon!
+  if (rd.y > -0.02 && rd.y < 0.16) {
+    float az = atan(rd.x, -rd.z);
+    // Far jagged mountain ridge silhouette
+    float ridge = 0.032 + 0.038 * noise2(vec2(az * 7.5, 1.3)) + 0.018 * noise2(vec2(az * 19.0, 4.7));
+    if (rd.y < ridge) {
+      col = mix(col * 0.25, vec3(0.006, 0.006, 0.018), 0.78);
+    }
+    // Closer Art-Deco megacity spire silhouettes with tiny twinkling amber/cyan beacons
+    float cityCell = floor(az * 28.0);
+    float cityF = fract(az * 28.0);
+    float rndB = hash11(cityCell * 17.3 + 3.1);
+    // Keep center corridor gap clear so the hero silhouette stays clean!
+    float gapMask = smoothstep(0.08, 0.24, abs(az));
+    float bHeight = (0.018 + 0.078 * pow(rndB, 2.2)) * gapMask;
+    float inBuilding = step(0.16, cityF) * step(cityF, 0.84) * step(rd.y, bHeight);
+    if (inBuilding > 0.5) {
+      col = vec3(0.003, 0.004, 0.010);
+      // Tiny crisp horizontal window micro-dots on distant megastructures
+      float wy = fract(rd.y * 190.0);
+      float wx = fract(cityF * 5.0);
+      float winOn = step(0.76, hash21(vec2(cityCell, floor(rd.y * 190.0)))) * step(0.32, wx) * step(wx, 0.68) * step(0.35, wy) * step(wy, 0.68);
+      col += accentPrimary() * winOn * 0.32;
+    }
+    // Pinpoint spire beacon light at the very tip of tall towers
+    if (rndB > 0.72 && gapMask > 0.5) {
+      vec2 bp = vec2((cityF - 0.5) * 0.8, (rd.y - bHeight - 0.004) * 18.0);
+      float beacon = exp(-dot(bp, bp) * 90.0) * (0.45 + 0.55 * sin(u5.w * 4.5 + rndB * 30.0));
+      col += accentSecondary() * beacon * 0.85;
+    }
+  }
+
+  // Crisp pinpoint starfield in deep upper sky
+  if (rd.y > 0.07) {
+    vec2 suv = rd.xz / (rd.y + 0.35) * 60.0;
+    vec2 cell = floor(suv);
+    vec2 f = fract(suv) - 0.5;
+    float rnd = hash21(cell);
+    if (rnd > 0.964) {
+      float star = exp(-dot(f, f) * 155.0) * smoothstep(0.07, 0.25, rd.y);
+      float twinkle = 0.62 + 0.38 * sin(u5.w * 2.4 + rnd * 60.0);
+      vec3 starTint = mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.88, 0.76), fract(rnd * 13.7));
+      col += starTint * star * twinkle * 1.45;
+    }
+  }
+  return col;
+}
+
+// Rain-slicked black obsidian causeway with analytical bent normal, concentric raindrop ripples, slab seams & directional chevrons
+vec3 shadeRoadBase(vec3 p, out vec3 outN) {
+  vec3 q = bendWorld(p);
+  float zMove = q.z - u5.w * 7.5;
+
+  // True analytical normal of bent road + fine wet asphalt micro-grain + expanding concentric raindrop ripples!
+  float amp = clamp(u5.x, 0.004, 0.040);
+  float r1 = sin(q.x * 11.0 + zMove * 2.8) * cos(zMove * 3.7 - u5.w * 2.6) * 0.32;
+  float r2 = (noise2(vec2(q.x * 8.0, zMove * 4.5)) - 0.5) * 0.45;
+  float micro = (noise2(vec2(q.x * 32.0, zMove * 20.0)) - 0.5) * 0.30;
+  vec2 dropN = rainRippleNormal(vec2(q.x, zMove), u5.w * 1.65) * 0.042;
+  float dz = max(0.0, -p.z - 2.0);
+  float slopeZ = clamp(u2.y, 0.0, 1.5) * 0.023 * dz;
+  vec3 geoN = normalize(vec3(0.0, 1.0, slopeZ));
+  outN = normalize(geoN + vec3((r1 + r2 + micro) * amp + dropN.x, 0.0, (r2 * 0.5 + micro) * amp + dropN.y));
+
+  // Crisp architectural highway markings:
+  // 1) Twin outer luminous guard-rails
+  float edgeRail = smoothstep(0.052, 0.012, abs(abs(q.x) - 2.42));
+  // 2) Inner recessed slab seam lines & fine grid crossbars
+  float subLane  = smoothstep(0.022, 0.005, abs(abs(q.x) - 1.18)) * 0.28;
+  float crossBar = smoothstep(0.036, 0.008, abs(fract(zMove / 2.6) - 0.5) * 2.6) * step(abs(q.x), 2.52);
+  // 3) Center illuminated forward-pointing directional chevrons (^ ^ ^) pulsing on bass!
+  float chevZ = fract((zMove + abs(q.x) * 1.15) / 2.6) - 0.5;
+  float chevron = smoothstep(0.048, 0.012, abs(chevZ) * 2.6) * smoothstep(0.62, 0.42, abs(q.x)) * step(0.09, abs(q.x));
+  // 4) Curbside rhythmic reflector studs
+  float studZ = abs(fract(zMove / 2.6) - 0.5) * 2.6;
+  float stud = smoothstep(0.09, 0.02, length(vec2(abs(q.x) - 2.26, studZ)));
+
+  float distFade = exp(-max(0.0, -p.z) * 0.028);
+  float kick = clamp(u1.z, 0.0, 1.5);
+  float bass = clamp(u1.w, 0.0, 1.5);
+
+  // Subtle dark wet slate panel variation
+  float panelShade = 0.85 + 0.15 * step(0.5, fract(zMove / 5.2));
+  vec3 roadMat = vec3(0.0025, 0.0035, 0.0075) * panelShade;
+  vec3 lineGlow = accentPrimary() * edgeRail * (1.45 + 0.65 * kick)
+                + accentSecondary() * crossBar * (0.30 + 0.28 * clamp(u2.y, 0.0, 1.0))
+                + accentPrimary() * subLane * 0.42
+                + accentSecondary() * chevron * (0.36 + 0.45 * bass)
+                + accentMetal() * stud * (1.1 + 0.8 * kick);
+  return roadMat + lineGlow * distFade;
+}
+
+vec3 shadeSolid(vec3 p, vec3 n, vec3 rd, uint hitId) {
+  vec3 lDir = normalize(HERO_POS - p);
+  float lDist = length(HERO_POS - p);
+  float atten = 1.0 / (1.0 + 0.042 * lDist * lDist);
+  vec3 orbCol = mix(accentPrimary(), vec3(1.0, 0.94, 0.86), 0.40);
+  float diff = max(dot(n, lDir), 0.0) * atten;
+  float spec = pow(max(dot(reflect(-lDir, n), -rd), 0.0), 36.0) * atten;
+  float rim = pow(1.0 - max(dot(-rd, n), 0.0), 3.4);
+
+  if (hitId == PART_PYLON) {
+    vec3 q = bendWorld(p);
+    float zCell = mod(q.z - u5.w * 7.5 + 2.6, 5.2) - 2.6;
+    float zLocal = abs(zCell);
+    float innerFace = smoothstep(0.55, 0.92, abs(n.x)) * step(abs(q.x), 3.60);
+    // Razor-sharp inward neon conduit strip + horizontal cornice accent line
+    float strip = innerFace * smoothstep(0.075, 0.018, zLocal) * step(q.y, 2.85) * step(-1.55, q.y);
+    float stripHalo = innerFace * exp(-zLocal * 7.5) * 0.24 * step(q.y, 2.90) * step(-1.6, q.y);
+    // Crisp Art-Deco horizontal slit window bays & cornice bands along the monolith face
+    float bayRow = smoothstep(0.86, 0.97, cos(q.y * 9.5)) * smoothstep(0.28, 0.08, zLocal) * step(q.y, 2.7) * step(-1.1, q.y);
+    float frontFace = smoothstep(0.55, 0.92, abs(n.z));
+    float cornice = smoothstep(0.045, 0.012, abs(q.y - 3.15)) + smoothstep(0.045, 0.012, abs(q.y - (-1.45)));
+    // Curb bollard beacon glow
+    float bollTip = step(abs(q.x), 2.75) * smoothstep(0.05, 0.01, abs(q.y - (-1.42)));
+
+    float kick = clamp(u1.z, 0.0, 1.5);
+    vec3 basalt = vec3(0.005, 0.006, 0.012) + orbCol * (diff * 0.34 + spec * 0.72) + accentPrimary() * rim * 0.18;
+    vec3 emissive = accentSecondary() * (strip * (1.85 + 0.95 * kick) + stripHalo)
+                  + accentPrimary() * (frontFace * bayRow * 0.55 + cornice * 0.65 + bollTip * (1.2 + 0.7 * kick));
+    return basalt + emissive;
+  }
+  if (hitId == PART_ARCH) {
+    // Stepped gothic-brutalist cathedral tunnel rib with dual glowing structural conduits
+    vec3 q = bendWorld(p);
+    float innerEdge = smoothstep(0.62, 0.95, abs(n.x) + abs(n.y));
+    float braceAccent = smoothstep(0.60, 0.80, abs(n.x) * abs(n.y) * 2.2);
+    float pulse = 0.78 + 0.75 * clamp(u1.z, 0.0, 1.5) + 0.60 * clamp(u4.w, 0.0, 1.0);
+    return vec3(0.005, 0.007, 0.014) + orbCol * (diff * 0.28 + spec * 0.62)
+         + accentPrimary() * innerEdge * pulse * 0.62
+         + accentSecondary() * braceAccent * pulse * 0.85;
+  }
+  if (hitId == PART_TRIM) {
+    // Precision brushed brass / polished dark chrome astrolabe rails, gear lugs & orbiting prisms
+    vec3 hDir = normalize(lDir - rd);
+    float specMetal = pow(max(dot(n, hDir), 0.0), 56.0);
+    float fres = pow(1.0 - max(dot(-rd, n), 0.0), 3.0);
+    vec3 baseM = accentMetal() * (0.28 + 0.55 * diff) + vec3(1.0, 0.97, 0.92) * specMetal * 1.9 + accentPrimary() * fres * 0.75;
+    return baseM;
+  }
+  if (hitId == PART_ORB) {
+    // Sculpted Meridian-Inlaid Luminous Crystal Core (rich internal detail, NEVER flat white!)
+    vec3 qr = p - HERO_POS;
+    qr.xz *= rot2(u5.z * 0.85);
+    qr.xy *= rot2(u5.z * 0.48);
+    // Crisp dark obsidian equatorial & polar meridian inlays carved over the glowing core
+    float bandEq  = smoothstep(0.032, 0.014, abs(qr.y));
+    float bandMer = smoothstep(0.028, 0.012, min(abs(qr.x), abs(qr.z)));
+    float inlay = clamp(max(bandEq, bandMer * 0.85), 0.0, 1.0);
+    // Internal luminous plasma veins
+    float veins = 0.84 + 0.16 * sin(qr.x * 16.0 + u5.w * 2.5) * cos(qr.y * 16.0 - u5.w * 2.0);
+
+    float ndotv = max(dot(-rd, n), 0.0);
+    float fres = pow(1.0 - ndotv, 1.55);
+    vec3 coreHot = mix(vec3(1.0, 0.93, 0.76), vec3(0.82, 0.97, 1.0), clamp(u4.z, 0.0, 1.0));
+    vec3 coreMid = accentPrimary();
+    vec3 coreRim = accentSecondary();
+    float facetLight = 0.70 + 0.30 * max(dot(n, normalize(vec3(0.35, 0.65, 0.7))), 0.0);
+    float flare = (1.10 + 0.36 * clamp(u1.z, 0.0, 1.5) + 0.25 * clamp(u4.w, 0.0, 1.0)) * facetLight * veins;
+
+    vec3 col = mix(coreHot, coreMid, smoothstep(0.16, 0.82, fres));
+    col = mix(col, coreRim, smoothstep(0.60, 1.0, fres) * 0.72);
+    // Dark inlaid metallic astrolabe bands catch bright specular glints!
+    vec3 inlayCol = vec3(0.012, 0.015, 0.026) + accentMetal() * pow(fres, 1.3) * 0.95;
+    return mix(col * flare, inlayCol, inlay * 0.88);
+  }
+  return vec3(0.01);
+}
+
+// Fast secondary reflection / refraction trace with seamless horizon distance fade
+vec3 traceSecondary(vec3 ro, vec3 rd, bool includeHero) {
+  float t = 0.06;
+  uint hitId = PART_SKY;
+  for (int i = 0; i < 42; ++i) {
+    vec2 m = mapScene(ro + rd * t, includeHero);
+    if (m.x < 0.005) {
+      hitId = uint(m.y + 0.5);
+      break;
+    }
+    t += m.x * 0.85;
+    if (t > 42.0) break;
+  }
+  if (hitId == PART_SKY) return evalSky(rd);
+  vec3 p = ro + rd * t;
+  vec3 col;
+  if (hitId == PART_ROAD) {
+    vec3 rn;
+    col = shadeRoadBase(p, rn);
+  } else if (hitId == PART_RING) {
+    vec3 n = calcNormal(p, true);
+    vec3 lDir = normalize(HERO_POS - p);
+    float fres = pow(1.0 - max(dot(-rd, n), 0.0), 3.0);
+    float spec = pow(max(dot(reflect(-lDir, n), -rd), 0.0), 28.0);
+    col = vec3(0.02, 0.03, 0.05) + accentPrimary() * fres * 0.95 + vec3(1.0, 0.96, 0.90) * spec * 1.4;
+  } else {
+    vec3 n = calcNormal(p, includeHero);
+    col = shadeSolid(p, n, rd, hitId);
+  }
+  float sfog = smoothstep(14.0, 40.0, t);
+  return mix(col, evalSky(rd), sfog);
+}
+
+// Rising 3D parallax ember / stardust motes (adds atmospheric depth & motion energy without clutter)
+vec3 evalDriftingMotes(vec2 uv, float tPhase) {
+  vec3 glow = vec3(0.0);
+  for (int layer = 0; layer < 2; ++layer) {
+    float sc = (layer == 0) ? 9.0 : 16.0;
+    vec2 p = uv * sc + vec2(sin(tPhase * 0.4 + float(layer) * 2.1) * 0.6, -tPhase * (0.65 + 0.45 * float(layer)));
+    vec2 id = floor(p);
+    vec2 gv = fract(p) - 0.5;
+    vec2 rnd = hash22(id + float(layer) * 71.3);
+    if (rnd.x > 0.84) {
+      vec2 pos = (rnd - 0.5) * 0.65;
+      float d = length(gv - pos);
+      float bokeh = exp(-d * d * (layer == 0 ? 110.0 : 210.0));
+      float flicker = 0.55 + 0.45 * sin(tPhase * 5.0 + rnd.y * 40.0);
+      vec3 c = mix(accentMetal(), accentPrimary(), rnd.y);
+      glow += c * bokeh * flicker * (layer == 0 ? 0.55 : 0.35);
+    }
+  }
+  return glow;
+}
+
+vec3 acesFilmic(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+uint packRgba8(vec3 srgb, uint alphaByte) {
+  uint r = uint(clamp(srgb.r, 0.0, 1.0) * 255.0 + 0.5);
+  uint g = uint(clamp(srgb.g, 0.0, 1.0) * 255.0 + 0.5);
+  uint b = uint(clamp(srgb.b, 0.0, 1.0) * 255.0 + 0.5);
+  return (alphaByte << 24) | (b << 16) | (g << 8) | r;
+}
+
+void main() {
+  uint width = uint(max(u0.x, 1.0));
+  uint height = uint(max(u0.y, 1.0));
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  if (gid.x >= width || gid.y >= height) return;
+
+  uint idx = gid.y * width + gid.x;
+  vec2 res = vec2(float(width), float(height));
+  vec2 uv = vec2(
+    (float(gid.x) + 0.5 - 0.5 * res.x) / res.y,
+    -(float(gid.y) + 0.5 - 0.5 * res.y) / res.y
+  );
+
+  // Subtle Escher camera roll in Half-Time & Climax
+  float roll = u6.y;
+  vec2 uvRot = uv;
+  if (abs(roll) > 0.0001) uvRot *= rot2(roll);
+
+  float yaw = u3.x;
+  float pitch = clamp(u3.y, -0.45, 0.45);
+  float zoom = max(u3.z, 0.5);
+  float exposure = max(u3.w, 0.05);
+
+  vec3 camPos = vec3(sin(yaw) * 0.82, -0.16 + sin(pitch) * 0.42, 1.2);
+  vec3 target = vec3(0.0, 0.42, -7.2);
+  vec3 camFwd = normalize(target - camPos);
+  vec3 camRight = normalize(cross(camFwd, vec3(0.0, 1.0, 0.0)));
+  vec3 camUp = cross(camRight, camFwd);
+
+  float focal = 1.18 * zoom;
+  vec3 rd = normalize(camFwd * focal + camRight * uvRot.x + camUp * uvRot.y);
+
+  // Primary raymarch with volumetric radial crepuscular light shafts!
+  float t = 0.0;
+  uint hitId = PART_SKY;
+  const float maxDist = 52.0;
+  float heroGlow = 0.0;
+  float godRayAcc = 0.0;
+
+  // Radial angular spoke modulation for volumetric god-rays streaming through the Astrolabe gaps
+  vec3 toHeroDir = normalize(HERO_POS - camPos);
+  float rayCos = dot(rd, toHeroDir);
+  vec3 perp = rd - toHeroDir * rayCos;
+  float spokeAng = atan(dot(perp, camUp), dot(perp, camRight));
+  float spokePattern = pow(0.5 + 0.5 * cos(spokeAng * 12.0 + u5.z * 0.55), 3.0) * 0.65
+                     + pow(0.5 + 0.5 * cos(spokeAng * 24.0 - u5.z * 0.85), 5.0) * 0.35;
+  float godRayAmp = clamp(u7.z, 0.0, 2.0);
+
+  for (int i = 0; i < 96; ++i) {
+    vec3 p = camPos + rd * t;
+    vec2 m = mapScene(p, true);
+    float dOrb = length(p - HERO_POS) - 0.50;
+    float localHalo = 0.010 / (0.18 + dOrb * dOrb * 1.9);
+    heroGlow += localHalo;
+    if (t < 11.5 && rayCos > 0.72) {
+      // Soft radial god-ray shaft near the Astrolabe plane
+      float planeFalloff = exp(-abs(p.z - HERO_POS.z) * 0.42);
+      godRayAcc += localHalo * planeFalloff * spokePattern * 0.85;
+    }
+    if (m.x < 0.002) {
+      hitId = uint(m.y + 0.5);
+      break;
+    }
+    t += m.x * 0.76;
+    if (t > maxDist) {
+      t = maxDist;
+      break;
+    }
+  }
+
+  vec3 outColor = vec3(0.0);
+  vec3 outNormalWorld = -camFwd;
+  float linearDepth = t;
+
+  if (hitId == PART_SKY) {
+    outColor = evalSky(rd);
+    linearDepth = 52.0;
+  } else {
+    vec3 hitPos = camPos + rd * t;
+    if (hitId == PART_ROAD) {
+      vec3 rn;
+      vec3 baseRoad = shadeRoadBase(hitPos, rn);
+      outNormalWorld = rn;
+      vec3 reflDir = reflect(rd, rn);
+      float fres = mix(0.10, 0.82, pow(1.0 - max(dot(-rd, rn), 0.0), 4.0));
+      vec3 reflCol = traceSecondary(hitPos + rn * 0.04, reflDir, true);
+      outColor = baseRoad + reflCol * fres * 0.85;
+    } else if (hitId == PART_RING) {
+      // Optical crystal glass & dark chrome ring with razor-sharp RGB chromatic Snell dispersion
+      vec3 nr = calcNormal(hitPos, true);
+      outNormalWorld = nr;
+      float disp = clamp(u2.z, 0.0, 2.0);
+      vec3 dR = refract(rd, nr, 1.0 / (1.50 - 0.048 * disp));
+      vec3 dG = refract(rd, nr, 1.0 / 1.50);
+      vec3 dB = refract(rd, nr, 1.0 / (1.50 + 0.058 * disp));
+      if (dot(dR, dR) < 0.001) dR = reflect(rd, nr);
+      if (dot(dG, dG) < 0.001) dG = reflect(rd, nr);
+      if (dot(dB, dB) < 0.001) dB = reflect(rd, nr);
+      float cR = traceSecondary(hitPos + dR * 0.26, normalize(dR), true).r;
+      float cG = traceSecondary(hitPos + dG * 0.26, normalize(dG), true).g;
+      float cB = traceSecondary(hitPos + dB * 0.26, normalize(dB), true).b;
+      vec3 refr = vec3(cR, cG, cB) * 1.18;
+      vec3 refl = traceSecondary(hitPos + nr * 0.04, reflect(rd, nr), false);
+      vec3 lDir = normalize(HERO_POS - hitPos);
+      float spec = pow(max(dot(reflect(-lDir, nr), -rd), 0.0), 52.0);
+      float fres = mix(0.14, 0.96, pow(1.0 - max(dot(-rd, nr), 0.0), 3.2));
+      outColor = mix(refr, refl, fres) + accentPrimary() * fres * 0.36 + vec3(1.0, 0.96, 0.92) * spec * 1.45;
+    } else {
+      vec3 ns = calcNormal(hitPos, true);
+      outNormalWorld = ns;
+      outColor = shadeSolid(hitPos, ns, rd, hitId);
+    }
+
+    // Deep midnight atmospheric depth mist
+    float fog = 1.0 - exp(-0.00080 * t * t);
+    vec3 fogCol = evalSky(vec3(rd.x, max(rd.y, 0.09), rd.z)) * 0.62;
+    outColor = mix(outColor, fogCol, clamp(fog * 0.66, 0.0, 0.76));
+  }
+
+  // Controlled volumetric halo + radial crepuscular god-rays slicing through the Astrolabe!
+  float kick = clamp(u1.z, 0.0, 1.5);
+  float snare = clamp(u4.w, 0.0, 1.0);
+  float haloClamp = min(heroGlow, 1.35);
+  outColor += mix(accentPrimary(), accentSecondary(), 0.35) * haloClamp * (0.18 + 0.13 * kick);
+  outColor += mix(accentMetal(), accentPrimary(), 0.55) * min(godRayAcc, 1.6) * (0.24 + 0.20 * kick + 0.14 * snare) * godRayAmp;
+
+  // 65mm Anamorphic Horizontal Lens Flare centered on the projected Astrolabe Core
+  float anamAmp = clamp(u7.y, 0.0, 1.8);
+  if (anamAmp > 0.01) {
+    vec3 relH = HERO_POS - camPos;
+    float hZ = dot(relH, camFwd);
+    vec2 heroUv = vec2(dot(relH, camRight), dot(relH, camUp)) * (focal / max(hZ, 0.1));
+    vec2 df = uvRot - heroUv;
+    float streakCore = exp(-abs(df.y) * 115.0) * exp(-abs(df.x) * 4.2);
+    float streakWide = exp(-abs(df.y) * 28.0) * exp(-abs(df.x) * 2.4) * 0.22;
+    vec3 flareCol = mix(accentPrimary(), vec3(0.95, 0.98, 1.0), 0.35);
+    outColor += flareCol * (streakCore + streakWide) * anamAmp * (0.42 + 0.45 * kick + 0.35 * snare);
+  }
+
+  // Subtle 3D parallax rising ember/stardust motes
+  outColor += evalDriftingMotes(uv, u5.w) * (0.45 + 0.55 * clamp(u2.x, 0.0, 1.2));
+
+  // Warm 35mm film halation (subtle crimson-gold optical bleed around bright highlights)
+  float lumaPre = dot(outColor, vec3(0.2126, 0.7152, 0.0722));
+  float hal = smoothstep(0.95, 2.6, lumaPre);
+  outColor += vec3(0.24, 0.035, 0.025) * hal * 0.42;
+
+  // Act III Climax outer-margin kinetic anime impact speedlines (fine hand-drawn light + ink needles at outer perimeter)
+  float slMix = clamp(u7.x, 0.0, 1.0);
+  if (slMix > 0.01) {
+    float rRad = length(uv);
+    float edgeMask = smoothstep(0.38, 0.64, rRad);
+    if (edgeMask > 0.001) {
+      float aRad = atan(uv.y, uv.x);
+      float s1 = smoothstep(0.94, 0.996, cos(aRad * 54.0 + floor(u0.z * 0.5) * 1.7));
+      float s2 = smoothstep(0.95, 0.997, cos(aRad * 96.0 - u5.w * 2.4));
+      float sDark = smoothstep(0.94, 0.995, cos(aRad * 62.0 + 1.1 + floor(u0.z * 0.5) * 1.3));
+      float lineHit = clamp(s1 * 0.68 + s2 * 0.55, 0.0, 1.0) * edgeMask * slMix * (0.40 + 0.65 * kick + 0.45 * snare);
+      outColor *= (1.0 - sDark * edgeMask * slMix * 0.45);
+      outColor += mix(accentPrimary(), vec3(1.0, 0.96, 0.92), 0.45) * lineHit * 0.54;
+    }
+  }
+
+  // ACES Filmic tone mapping + sRGB
+  vec3 mapped = acesFilmic(outColor * exposure);
+  vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+
+  // Subtle Shadow-Zone Risograph / Ben-Day Micro-Halftone (authored Sakugra print texture strictly in deep shadows!)
+  float htStr = clamp(u7.w, 0.0, 1.0);
+  if (htStr > 0.01) {
+    float lumaS = dot(srgb, vec3(0.299, 0.587, 0.114));
+    float shadowBand = smoothstep(0.02, 0.09, lumaS) * (1.0 - smoothstep(0.14, 0.30, lumaS));
+    if (shadowBand > 0.001) {
+      vec2 rotPx = vec2(gid.xy) * rot2(0.5236); // classic 30-deg print screen angle
+      vec2 cell = fract(rotPx / 7.5) - 0.5;
+      float dotMask = smoothstep(0.30, 0.14, length(cell));
+      srgb = mix(srgb, srgb * (0.76 + 0.36 * dotMask) + accentSecondary() * 0.018 * dotMask, shadowBand * htStr);
+    }
+  }
+
+  // Compute camera-space 3D normal for G-buffer & directional Copperplate hatching
+  vec3 nCam = normalize(vec3(
+    dot(outNormalWorld, camRight),
+    dot(outNormalWorld, camUp),
+    dot(outNormalWorld, -camFwd)
+  ));
+
+  // Act II-C Half-Time Suspension: Seamless 3D Copperplate Engraving & 3-Ink Risograph Print Style!
+  float printMix = clamp(u6.z, 0.0, 1.0);
+  if (printMix > 0.005) {
+    float lumaP = dot(srgb, vec3(0.299, 0.587, 0.114));
+    // Smooth curvature-aligned copperplate hatching (lock flat angle on wet road to prevent ripple moire)
+    float hatchAngle = (hitId == PART_ROAD) ? 0.65 : (0.65 + nCam.x * 0.42);
+    vec2 hp = vec2(gid.xy) * rot2(hatchAngle);
+    float h1 = smoothstep(0.18, 0.85, 0.5 + 0.5 * sin(hp.x * 0.68));
+    vec2 hp2 = vec2(gid.xy) * rot2(-0.78 + ((hitId == PART_ROAD) ? 0.0 : nCam.y * 0.30));
+    float h2 = smoothstep(0.22, 0.85, 0.5 + 0.5 * sin(hp2.x * 0.54));
+
+    float inkDensity = 1.0 - lumaP;
+    float hatch = 1.0;
+    if (inkDensity > 0.30) hatch *= mix(1.0, h1, smoothstep(0.30, 0.60, inkDensity) * 0.82);
+    if (inkDensity > 0.60) hatch *= mix(1.0, h2, smoothstep(0.60, 0.88, inkDensity) * 0.72);
+
+    vec3 archPaper = vec3(0.965, 0.945, 0.905); // Sakugra rag #F7F3EA
+    vec3 archInk   = vec3(0.042, 0.056, 0.138); // Deep midnight cobalt ink
+    vec3 archVerm  = vec3(0.84, 0.21, 0.12);    // Signature Copperplate vermilion #D6361F
+    vec3 archCyan  = vec3(0.10, 0.78, 0.92);    // Electric cyan accent ink
+    vec3 printCol  = mix(archInk, archPaper, clamp(lumaP * 1.28 * hatch, 0.0, 1.0));
+    float chroma = max(srgb.r, max(srgb.g, srgb.b)) - min(srgb.r, min(srgb.g, srgb.b));
+    if (hitId == PART_TRIM) {
+      printCol = mix(printCol, archVerm, clamp(0.45 + lumaP * 0.45, 0.0, 0.88));
+    } else if (hitId == PART_RING) {
+      printCol = mix(printCol, mix(archCyan, archVerm, smoothstep(0.2, 0.8, srgb.r)), smoothstep(0.16, 0.55, chroma) * 0.78);
+    } else if (hitId == PART_ROAD || hitId == PART_PYLON) {
+      printCol = mix(printCol, archVerm, smoothstep(0.22, 0.55, srgb.r - srgb.g * 0.5) * 0.82);
+      printCol = mix(printCol, archCyan, smoothstep(0.22, 0.55, srgb.b - srgb.r * 0.5) * 0.55);
+    } else if (hitId == PART_ORB) {
+      printCol = mix(printCol, archPaper, 0.45);
+    }
+    srgb = mix(srgb, printCol, printMix);
+  }
+
+  // Fine deterministic 35mm film grain (subtle tactile surface richness, zero noise mud)
+  float grain = (hash21(vec2(gid.xy) + fract(u0.z * 0.6180339) * 512.0) - 0.5) * 0.024;
+  srgb = clamp(srgb + grain, 0.0, 1.0);
+
+  uint alphaByte = (hitId == PART_SKY) ? 0u : 255u;
+  diffuseRgba[idx] = packRgba8(srgb, 255u);
+  normalRgba[idx] = packRgba8(nCam * 0.5 + 0.5, alphaByte);
+  depthOut[idx] = linearDepth;
+  partIds[idx] = hitId;
+}

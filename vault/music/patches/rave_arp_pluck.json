@@ -1,0 +1,96 @@
+{
+  "id": "music.patches.rave_arp_pluck",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/rave_arp_pluck.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:rave_arp_pluck",
+    "music:srave",
+    "music:arp",
+    "music:pluck",
+    "music:rave_arp"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "srave",
+    "patch_version_2",
+    "svf2",
+    "mseg"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Wave M1b Flagship Synth + S-rave vault",
+  "exports": [
+    "SRAVE_VAULT_PATCHES.rave_arp_pluck"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/subtractive.ts",
+  "summary": "S-rave arp pluck: subtractive patchVersion 2 pulse-morph through the SVF with an MSEG pluck and tension-gated 16th S&H filter.",
+  "instrument": "subtractive",
+  "patch": {
+    "patchVersion": 2,
+    "shape": "morph",
+    "morph": 0.35,
+    "pulseWidth": 0.3,
+    "voices": 3,
+    "detuneCents": 9,
+    "detuneCurve": "linear",
+    "phaseMode": "retrig_spread",
+    "sideScale": 0.4,
+    "filterTopology": "svf2",
+    "filterMode": "lp",
+    "cutoffHz": 700,
+    "filterEnvHz": 5200,
+    "filterQ": 2.2,
+    "attackSec": 0.002,
+    "decaySec": 0.14,
+    "sustain": 0.18,
+    "releaseSec": 0.12,
+    "filterAttackSec": 0.001,
+    "filterDecaySec": 0.11,
+    "filterSustain": 0.08,
+    "ampMseg": [
+      {
+        "t": 0,
+        "v": 0
+      },
+      {
+        "t": 0.02,
+        "v": 1,
+        "curve": 1.5
+      },
+      {
+        "t": 0.4,
+        "v": 0.3
+      },
+      {
+        "t": 1,
+        "v": 0.18
+      }
+    ],
+    "keyTrack": 0.6,
+    "lfos": [
+      {
+        "id": "lfo1",
+        "shape": "s_and_h",
+        "syncBeats": 0.25,
+        "smoothMs": 4
+      }
+    ],
+    "modRoutes": [
+      {
+        "source": "lfo1",
+        "target": "cutoff",
+        "amount": 0.4,
+        "via": "tension"
+      }
+    ],
+    "gain": 0.4
+  },
+  "module_sha256": "1d8239c17d883bb10137d8ddc0970ead5098adbbfba6011f8ee089d28525bbc1"
+}

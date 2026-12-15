@@ -1,0 +1,37 @@
+{
+  "id": "visual.vfx.mechanism_beat_kit",
+  "domain": "visual",
+  "category": "vfx",
+  "path": "vault/visual/vfx/mechanism_beat_kit.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "vfx:mechanism_beat_clock",
+    "vfx:cutaway_particles",
+    "vfx:pitch_to_beat"
+  ],
+  "tags": [
+    "pitch_to_beat",
+    "slow_mo_clock",
+    "cutaway_particles",
+    "sample_exact_impulses",
+    "detmath"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+  "exports": [
+    "p6.buildMechanismBeatTimeline",
+    "p6.FREEHUB_BEAT_SPEC",
+    "p6.evalFreehubKinematics",
+    "p6.buildFreehubHudState",
+    "p6.renderCutawayParticlesRgba",
+    "renderPitchToBeatImpulseTrain"
+  ],
+  "module_source": "packages/asset-vault/src/p6/mechanismBeatClock.ts",
+  "summary": "Mechanism-as-Beat kit: a Pitch-to-Beat impulse clock that slows a 256 Hz mechanical buzz into a 120 BPM groove, freehub kinematic pose per frame, sample-exact impulse events and deterministic cutaway spark / torque-flow particle plates.",
+  "module_sha256": "6b082f490188940a15a14a345efcd419da32ab2a2ffeae04680a6fb3c943e355"
+}

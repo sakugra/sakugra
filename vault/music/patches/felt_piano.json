@@ -1,0 +1,27 @@
+{
+  "id": "music.patches.felt_piano",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/felt_piano.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:felt_piano"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "P1 01-nobody-knows-you-reel",
+  "exports": [
+    "p1.feltPiano"
+  ],
+  "module_source": "packages/asset-vault/src/p1/voices.ts",
+  "summary": "Felt piano: soft hammer, stiff-string inharmonic partials, upper partials die first.",
+  "module_sha256": "976b5377f329807cbad4b6c6c33fd15c45c32af74a5c49f0d1f9cf5f405674cd"
+}

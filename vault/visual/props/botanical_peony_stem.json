@@ -1,0 +1,30 @@
+{
+  "id": "visual.props.botanical_peony_stem",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/botanical_peony_stem.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:peony_stem",
+    "prop:botanical_flower"
+  ],
+  "tags": [
+    "tube_sweep",
+    "sway_phase",
+    "kit_gbuffer"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Group F Style-Max Wave",
+  "exports": [
+    "p5.buildPeonyBouquet",
+    "p5.rasterizePeonyGbuffer"
+  ],
+  "module_source": "packages/asset-vault/src/p5/peonyStemKit.ts",
+  "summary": "Three peonies on S-curved stems: ruffled cupped petal stacks, golden-angle stamens, sepals and folded leaves; swayPhase breeze loop.",
+  "module_sha256": "72b1a541995cf199a3001a6e546a84920d85aaf8a17820078e44ec4547ecc3e0"
+}

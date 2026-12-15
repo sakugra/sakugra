@@ -1,0 +1,31 @@
+{
+  "id": "visual.props.founder_atelier_bust",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/founder_atelier_bust.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:founder_atelier_bust",
+    "prop:atelier_bust",
+    "prop:sculpture_bust"
+  ],
+  "tags": [
+    "portrait_sculpt",
+    "crease_contours",
+    "kit_gbuffer"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Group F Style-Max Wave",
+  "exports": [
+    "p5.buildFounderAtelierBust",
+    "p5.rasterizeFounderBustGbuffer"
+  ],
+  "module_source": "packages/asset-vault/src/p5/founderAtelierBust.ts",
+  "summary": "Watertight founder portrait sculpt with wavy curtain hair, classical shoulders, turned socle and stepped museum plinth; crease G-buffer.",
+  "module_sha256": "2b003526da2475d4894013daae5dd79e73204f3b32df598d395d7930d97d94ab"
+}

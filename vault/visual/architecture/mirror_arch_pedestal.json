@@ -1,0 +1,28 @@
+{
+  "id": "visual.architecture.mirror_arch_pedestal",
+  "domain": "visual",
+  "category": "architecture",
+  "path": "vault/visual/architecture/mirror_arch_pedestal.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "arch:mirror_frame",
+    "arch:pedestal"
+  ],
+  "tags": [
+    "tube_sweep"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P1 01-nobody-knows-you-reel",
+  "exports": [
+    "p1.mirrorArchMeshes",
+    "p1.MIRROR_ARCH"
+  ],
+  "module_source": "packages/asset-vault/src/p1/bust.ts",
+  "summary": "Arched mirror frame (swept tube) with mirror-glass fan.",
+  "module_sha256": "7df235f0dd2ac3ad8544decc3be5f58f75f9bbd1275a62f72a7b6526194e6d82"
+}

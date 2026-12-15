@@ -1,0 +1,31 @@
+{
+  "id": "visual.rigs.shadow_shinobi",
+  "domain": "visual",
+  "category": "rigs",
+  "path": "vault/visual/rigs/shadow_shinobi.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "rig:shinobi",
+    "rig:humanoid",
+    "attire:shinobi"
+  ],
+  "tags": [
+    "welded_attire",
+    "sockets"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P2 02-shadow-shinobi-fighter",
+  "exports": [
+    "p2.shinobiRig",
+    "p2.SHINOBI_SHAPE",
+    "p2.SOCKET"
+  ],
+  "module_source": "packages/asset-vault/src/p2/rig.ts",
+  "summary": "Welded rig-core humanoid with shinobi attire, hilt/sheath/hand sockets and its own ramp palette.",
+  "module_sha256": "9f9e628936719bd041a7abc502e87f0812a5f8e46af1e46ffdc523f6c3edc3de"
+}

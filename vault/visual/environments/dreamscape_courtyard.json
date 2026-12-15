@@ -1,0 +1,31 @@
+{
+  "id": "visual.environments.dreamscape_courtyard",
+  "domain": "visual",
+  "category": "environments",
+  "path": "vault/visual/environments/dreamscape_courtyard.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "env:dreamscape_courtyard",
+    "arch:pool_ladder",
+    "arch:keyhole_arch"
+  ],
+  "tags": [
+    "sun_shadow_mask",
+    "kit_gbuffer"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Group F Style-Max Wave",
+  "exports": [
+    "p5.buildDreamscapeCourtyard",
+    "p5.dreamscapeShadowScene",
+    "p5.rasterizeDreamscapeGbuffer"
+  ],
+  "module_source": "packages/asset-vault/src/p5/dreamscapeCourtyard.ts",
+  "summary": "Sunlit dreamscape courtyard: keyhole sea arch, rose colonnade, Escher stairs, sunk pool with brass ladder; analytic shadow scene.",
+  "module_sha256": "1910e3bd572ba3ba9771ec0f5f069d02c22008b0ede4dd713aabfde7c685df1f"
+}

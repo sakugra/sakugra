@@ -1,0 +1,1549 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// ============================================================================
+// NOCTURNE IN RAIN & GLASS v4 — DETAIL-MAXED GRAVESITE + FLUID ASCII CRT
+// Native RX 9070 XT Vulkan 1.4 Raymarched 3D PBR + 6-DOF Camera + CRT UV Export
+// 100% Deterministic Zero-AI Shader (`ai_generated_pixels: 0`)
+// ============================================================================
+layout(std140, binding = 0) uniform Params {
+  vec4 u0;  // x=width, y=height, z=frame, w=startFrame
+  vec4 u1;  // x=fps, y=bpm, z=pianoEnv, w=subEnv
+  vec4 u2;  // x=rms, y=arpEnv, z=choirEnv, w=brassEnv
+  vec4 u3;  // x=camPos.x, y=camPos.y, z=camPos.z, w=exposure
+  vec4 u4;  // x=camTarget.x, y=camTarget.y, z=camTarget.z, w=focal
+  vec4 u5;  // x=sec, y=vineGrowth (0..1), z=bloomOpen (0..1), w=meadowMix (0..1)
+  vec4 u6;  // x=reelAngle, y=vuL (0..1), z=vuR (0..1), w=crtCollapse (0..1)
+  vec4 u7;  // x=camRoll, y=shockwavePhase (0..1), z=lightLeakAmt (0..1), w=tapeGlitchAmt (0..1)
+  vec4 u8;  // x=fireflyMix (0..1), y=crtPower (0..1), z=lissajousMix (0..1), w=chromAbAmt (0..1)
+  vec4 u9;  // x=windPhase, y=outroFade (0..1), z=godRayAmt (0..1), w=cutFlash (0..1)
+  vec4 u10; // Live V6 waveform [0..3]
+  vec4 u11; // Live V6 waveform [4..7]
+  vec4 u12; // Live V6 waveform [8..11]
+  vec4 u13; // Live V6 waveform [12..15]
+  vec4 u14; // x=lissajousStereo, y=starStreakPhase (0..1), z=focusDist, w=shotId
+  vec4 u15; // x=rainMistAmt, y=vignetteBoost, z=handMix, w=candleFlicker
+};
+
+layout(std430, binding = 1) buffer DiffuseOut { uint diffuseRgba[]; };
+layout(std430, binding = 2) buffer NormalOut  { uint normalRgba[]; };
+layout(std430, binding = 3) buffer DepthOut   { float depthOut[]; };
+layout(std430, binding = 4) buffer PartOut    { uint partIds[]; };
+
+const float PI  = 3.14159265359;
+const float TAU = 6.28318530718;
+
+const uint PART_SKY     = 0u;
+const uint PART_DESK    = 1u;
+const uint PART_CRT_BOX = 2u;
+const uint PART_CRT_GLS = 3u;  // Curved CRT tube glass (exports exact UV in normalRgba.rg!)
+const uint PART_DECK    = 4u;
+const uint PART_METAL   = 5u;
+const uint PART_STEM    = 6u;
+const uint PART_PETAL_A = 7u;  // Creamy moonlight ivory cosmos
+const uint PART_PETAL_B = 8u;  // Twilight bluebell / periwinkle blossoms
+const uint PART_PETAL_C = 9u;  // Warm golden-apricot evening primrose
+const uint PART_STAMEN  = 10u; // Golden pollen core
+const uint PART_MEADOW  = 11u; // Velvety midnight cemetery grass
+const uint PART_STONE    = 12u; // Detail-maxed carved weathered granite headstone & grave ledger
+const uint PART_IRON     = 13u; // Ornate wrought-iron cemetery fence, cables & weeping tree bark
+const uint PART_CANDLE   = 14u; // Melted ivory memorial pillar candles beside tape deck
+const uint PART_FLAME    = 15u; // Warm flickering candle flames
+const uint PART_TAPE_BOX = 16u; // Archival 7-inch magnetic tape reel box resting on grave ledger
+const uint PART_TAPE_RIB = 17u; // Glossy ferric-oxide magnetic tape spool & unspooled ribbon loop
+const uint PART_VASE     = 18u; // Glazed midnight-cobalt ceramic memorial bud vase
+const uint PART_REC_KEY  = 19u; // Vermilion-red anodized REC piano-key transport switch
+
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float hash11(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fract(p);
+}
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; ++i) {
+    v += a * noise2(p);
+    p = m * p * 2.03 + vec2(17.1, 31.7);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+float sdRoundBox(vec3 p, vec3 b, float r) {
+  vec3 q = abs(p) - b + vec3(r);
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+}
+
+float sdCylinderZ(vec3 p, float r, float h) {
+  vec2 d = abs(vec2(length(p.xy), p.z)) - vec2(r, h);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+
+float sdCylinderY(vec3 p, float r, float h) {
+  vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+
+float sdCapsule(vec3 p, vec3 a, vec3 b, float ra, float rb) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h) - mix(ra, rb, h);
+}
+
+float sdSegment2D(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+vec2 minMat(vec2 a, vec2 b) {
+  return (a.x < b.x) ? a : b;
+}
+
+// ----------------------------------------------------------------------------
+// Delicate 3D Botanical Sculpting
+// ----------------------------------------------------------------------------
+vec3 evalQuadBezier(vec3 a, vec3 b, vec3 c, float t) {
+  float it = 1.0 - t;
+  return it * it * a + 2.0 * it * t * b + t * t * c;
+}
+
+vec2 mapDelicateStem(
+  vec3 p,
+  vec3 p0, vec3 p1, vec3 p2,
+  float growth,
+  float baseR,
+  float tipR,
+  float leafLen,
+  float seedOff
+) {
+  if (growth < 0.015) return vec2(1e4, float(PART_STEM));
+  vec3 midPt = evalQuadBezier(p0, p1, p2, 0.5 * growth);
+  float approxR = length(p2 - p0) * 0.68 + 0.24;
+  if (length(p - midPt) > approxR) return vec2(1e4, float(PART_STEM));
+
+  float d = 1e4;
+  vec3 prev = p0;
+  const int SEGS = 6;
+  for (int i = 1; i <= SEGS; ++i) {
+    float t1 = (float(i) / float(SEGS)) * growth;
+    float t0 = (float(i - 1) / float(SEGS)) * growth;
+    vec3 curr = evalQuadBezier(p0, p1, p2, t1);
+    d = min(d, sdCapsule(p, prev, curr, mix(baseR, tipR, t0), mix(baseR, tipR, t1)));
+
+    if (leafLen > 0.001 && i >= 2 && i <= 5) {
+      float lfGrow = clamp((growth - t1 * 0.80) * 3.0, 0.0, 1.0);
+      if (lfGrow > 0.05) {
+        vec3 tanDir = normalize(curr - prev + vec3(1e-4));
+        vec3 side = normalize(cross(tanDir, vec3(0.0, 0.0, 1.0) + vec3(0.22 * sin(seedOff), 0.05, 0.0)));
+        float sgn = ((i & 1) == 0) ? 1.0 : -1.0;
+        vec3 leafDir = normalize(side * sgn * 0.82 + tanDir * 0.42 + vec3(0.0, 0.06, 0.28));
+        vec3 upL = normalize(cross(leafDir, tanDir));
+        vec3 lp = p - curr;
+        float lx = dot(lp, leafDir);
+        float ly = dot(lp, cross(upL, leafDir));
+        float lz = dot(lp, upL);
+        float L = leafLen * lfGrow * (0.78 + 0.30 * sin(seedOff + float(i) * 2.4));
+        if (lx > -0.01 && lx < L * 1.15 && abs(ly) < L * 0.36 && abs(lz) < 0.05) {
+          float uL = clamp(lx / max(L, 1e-4), 0.0, 1.0);
+          float wL = sin(pow(uL, 0.72) * PI) * L * 0.21;
+          float archZ = lz - sin(uL * PI) * L * 0.14 + uL * uL * L * 0.08;
+          vec3 qLeaf = vec3(max(0.0, max(-lx, lx - L)), max(0.0, abs(ly) - wL), abs(archZ));
+          d = min(d, (length(qLeaf) - 0.0032) * 0.82);
+        }
+      }
+    }
+    prev = curr;
+  }
+  return vec2(d, float(PART_STEM));
+}
+
+vec2 mapBotanicalBloom(
+  vec3 p,
+  vec3 center,
+  vec3 faceDir,
+  float radius,
+  float openAmount,
+  float outerPetals,
+  float phaseRot,
+  uint petalPart
+) {
+  float scale = clamp(openAmount, 0.0, 1.25);
+  if (scale < 0.04) return vec2(1e4, float(petalPart));
+
+  vec3 q = p - center;
+  float rMax = radius * (0.40 + 0.70 * scale) + 0.05;
+  float lenQ = length(q);
+  if (lenQ > rMax) return vec2(lenQ - rMax + 0.015, float(petalPart));
+
+  vec3 fN = normalize(faceDir);
+  vec3 refUp = (abs(fN.y) < 0.92) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 fR = normalize(cross(refUp, fN));
+  vec3 fU = cross(fN, fR);
+  vec3 lp = vec3(dot(q, fR), dot(q, fU), dot(q, fN));
+
+  float calyxR = radius * 0.22;
+  float dCalyx = length(lp - vec3(0.0, 0.0, -calyxR * 0.75)) - calyxR * 0.72;
+  float stR = radius * (0.12 + 0.03 * scale);
+  float dStamen = length(lp - vec3(0.0, 0.0, stR * 0.35)) - stR;
+
+  float r = length(lp.xy);
+  float ang = atan(lp.y, lp.x) + phaseRot;
+  float openSmooth = smoothstep(0.0, 1.0, openAmount);
+
+  float secA = TAU / outerPetals;
+  float aA = mod(ang + 0.5 * secA, secA) - 0.5 * secA;
+  float lenA = radius * (0.34 + 0.68 * scale);
+  float uA = clamp(r / max(lenA, 1e-4), 0.0, 1.0);
+  float wAngA = (secA * 0.37) * sin(pow(uA, 0.65) * PI) * (0.48 + 0.52 * openSmooth);
+  float cupA = mix(1.55, 0.32, openSmooth);
+  float curlA = -0.14 * lenA * smoothstep(0.65, 1.0, uA) * openSmooth + 0.012 * lenA * sin(ang * 3.0 + uA * 5.0);
+  float zA = cupA * lenA * uA * uA + curlA + 0.014 * radius * (1.0 - abs(aA) / max(secA * 0.5, 0.1));
+  float dOuter = length(vec3(
+    max(max(r - lenA, stR * 0.45 - r), 0.0),
+    max(0.0, abs(aA) - wAngA) * max(r, 0.012),
+    abs(lp.z - zA)
+  )) - (0.0038 + 0.0022 * (1.0 - uA));
+
+  float angB = ang + 0.5 * secA;
+  float aB = mod(angB + 0.5 * secA, secA) - 0.5 * secA;
+  float lenB = lenA * 0.68;
+  float uB = clamp(r / max(lenB, 1e-4), 0.0, 1.0);
+  float wAngB = (secA * 0.33) * sin(pow(uB, 0.68) * PI) * (0.45 + 0.55 * openSmooth);
+  float cupB = mix(1.85, 0.68, openSmooth);
+  float zB = cupB * lenB * uB * uB + 0.016 * lenB;
+  float dInner = length(vec3(
+    max(max(r - lenB, stR * 0.40 - r), 0.0),
+    max(0.0, abs(aB) - wAngB) * max(r, 0.010),
+    abs(lp.z - zB)
+  )) - 0.0032;
+
+  vec2 res = vec2(dCalyx, float(PART_STEM));
+  res = minMat(res, vec2(dStamen, float(PART_STAMEN)));
+  res = minMat(res, vec2(min(dOuter, dInner) * 0.58, float(petalPart)));
+  return res;
+}
+
+vec2 mapFloretSprig(vec3 p, vec3 base, vec3 tip, float growth, float phase) {
+  if (growth < 0.05) return vec2(1e4, float(PART_STEM));
+  vec3 curTip = mix(base, tip, growth);
+  vec3 mid = (base + curTip) * 0.5 + vec3(0.0, 0.04, 0.02);
+  if (length(p - mid) > length(tip - base) * 0.65 + 0.14) return vec2(1e4, float(PART_STEM));
+
+  float dStem = sdCapsule(p, base, curTip, 0.0045, 0.0022);
+  float dBuds = 1e4;
+  float bR = 0.016 * smoothstep(0.25, 1.0, growth);
+  if (bR > 0.003) {
+    dBuds = min(dBuds, length(p - curTip) - bR);
+    vec3 b2 = mix(base, curTip, 0.72) + vec3(0.040 * cos(phase), 0.024, 0.024 * sin(phase));
+    vec3 b3 = mix(base, curTip, 0.84) + vec3(-0.036 * sin(phase), 0.030, 0.020 * cos(phase));
+    dStem = min(dStem, sdCapsule(p, mix(base, curTip, 0.55), b2, 0.0026, 0.0018));
+    dStem = min(dStem, sdCapsule(p, mix(base, curTip, 0.68), b3, 0.0026, 0.0018));
+    dBuds = min(dBuds, length(p - b2) - bR * 0.85);
+    dBuds = min(dBuds, length(p - b3) - bR * 0.78);
+  }
+  return minMat(vec2(dStem, float(PART_STEM)), vec2(dBuds, float(PART_PETAL_A)));
+}
+
+// ----------------------------------------------------------------------------
+// DETAIL-MAXED Vintage Broadcast CRT + Brushed Aluminum Reel-to-Reel Tape Deck
+// + Triple Memorial Vigil Candles + Archival Tape Box + Ceramic Vase + Patch Cables!
+// ----------------------------------------------------------------------------
+vec2 mapHardware(vec3 p) {
+  float bb = sdBox(p - vec3(-0.04, 0.85, -0.10), vec3(1.36, 1.02, 1.05));
+  if (bb > 0.30) return vec2(bb, float(PART_CRT_BOX));
+
+  vec2 res = vec2(1e4, float(PART_CRT_BOX));
+
+  // --- 1) LOWER HERO: Detail-Maxed Brushed Aluminum Reel-to-Reel Tape Deck ---
+  vec3 qDeck = p - vec3(0.0, 0.27, -0.14);
+  float deckBody = sdRoundBox(qDeck, vec3(0.76, 0.255, 0.46), 0.018);
+  vec3 qFeet = p - vec3(0.0, 0.015, -0.14);
+  qFeet.xz = abs(qFeet.xz) - vec2(0.60, 0.32);
+  float deckFeet = sdRoundBox(qFeet, vec3(0.08, 0.02, 0.08), 0.006);
+
+  float bayCut = sdRoundBox(p - vec3(-0.20, 0.305, 0.31), vec3(0.42, 0.165, 0.055), 0.012);
+  float vuCut = sdRoundBox(p - vec3(0.45, 0.37, 0.31), vec3(0.21, 0.075, 0.045), 0.008);
+  float keySlot = sdRoundBox(p - vec3(-0.32, 0.092, 0.31), vec3(0.26, 0.028, 0.030), 0.006);
+  float deckShell = max(deckBody, -min(min(bayCut, vuCut), keySlot));
+  res = minMat(res, vec2(min(deckShell, deckFeet), float(PART_DECK)));
+
+  // Knurled rotary knobs + toggle switches + 5 tactile piano-key transport switches + 3-head bridge + spoked reels!
+  float dMetal = 1e4;
+  float dTapeRib = 1e4;
+  for (int k = 0; k < 3; ++k) {
+    float kx = 0.30 + float(k) * 0.15;
+    vec3 qK = p - vec3(kx, 0.16, 0.335);
+    float knurl = 0.0018 * sin(atan(qK.y, qK.x) * 28.0);
+    float knob = sdCylinderZ(qK, 0.041 + knurl, 0.030) - 0.003;
+    float knobCap = sdCylinderZ(p - vec3(kx, 0.16, 0.358), 0.032, 0.010);
+    dMetal = min(dMetal, min(knob, knobCap));
+  }
+  // 3 precision aluminum toggle switches right below the VU meters!
+  for (int sw = 0; sw < 3; ++sw) {
+    float sx = 0.36 + float(sw) * 0.085;
+    dMetal = min(dMetal, sdCapsule(p, vec3(sx, 0.252, 0.318), vec3(sx, 0.264, 0.348), 0.008, 0.005));
+    dMetal = min(dMetal, sdCylinderZ(p - vec3(sx, 0.252, 0.318), 0.014, 0.008));
+  }
+  // 5 tactile piano-key transport switches along lower-left faceplate (REW, PLAY, FF, STOP + red REC key!)
+  for (int tk = 0; tk < 5; ++tk) {
+    float kx = -0.52 + float(tk) * 0.10;
+    float pressed = (tk == 1) ? -0.007 : 0.0; // PLAY key gently depressed!
+    float keyBox = sdRoundBox(p - vec3(kx, 0.092, 0.324 + pressed), vec3(0.038, 0.018, 0.020), 0.004);
+    if (tk == 4) {
+      res = minMat(res, vec2(keyBox, float(PART_REC_KEY)));
+    } else {
+      dMetal = min(dMetal, keyBox);
+    }
+  }
+
+  // Spoked aluminum reels + 3 machined lock pins + visible layered ferric-oxide tape spool inside windows!
+  float reelAngle = u6.x;
+  float tapeProg = clamp(u5.x / 44.0, 0.0, 1.0);
+  for (int ri = 0; ri < 2; ++ri) {
+    float rx = (ri == 0) ? -0.37 : -0.03;
+    vec3 qR = p - vec3(rx, 0.308, 0.286);
+    vec3 qRot = qR;
+    qRot.xy *= rot2(reelAngle + float(ri) * 0.45);
+    float radR = length(qRot.xy);
+    // Subtle machined lathe bevel near outer rim
+    float rimStep = smoothstep(0.112, 0.122, radR) * 0.0025;
+    float reelDisc = sdCylinderZ(qRot - vec3(0.0, 0.0, rimStep), 0.124, 0.013) - 0.002;
+    float centerHub = sdCylinderZ(qRot, 0.034, 0.023) - 0.002;
+    float aR = atan(qRot.y, qRot.x);
+    float sec3 = TAU / 3.0;
+    float a3 = mod(aR + 0.5 * sec3, sec3) - 0.5 * sec3;
+    float winCut = max(abs(a3) * radR - 0.026, max(0.050 - radR, radR - 0.105));
+    float flange = max(reelDisc, -max(winCut, abs(qRot.z) - 0.024));
+    // 3 tiny hub lock pins + 3 recessed screw heads on outer hub ring
+    vec3 qPin = vec3(radR * cos(a3) - 0.022, radR * sin(a3), qRot.z - 0.019);
+    float pins = sdCylinderZ(qPin, 0.005, 0.009);
+    dMetal = min(dMetal, min(min(flange, centerHub), pins));
+
+    // Real 3D dark ferric-oxide magnetic tape pack coiled behind the flange windows!
+    float spoolR = (ri == 0) ? mix(0.106, 0.072, tapeProg) : mix(0.070, 0.104, tapeProg);
+    float tapePack = sdCylinderZ(qR - vec3(0.0, 0.0, -0.012), spoolR, 0.010);
+    dTapeRib = min(dTapeRib, tapePack);
+  }
+  // True 3-head stainless transport bridge (Erase / Record / Play) + capstan & rubber pinch rollers + routed tape!
+  dMetal = min(dMetal, sdRoundBox(p - vec3(-0.20, 0.168, 0.285), vec3(0.095, 0.022, 0.022), 0.005));
+  for (int hd = -1; hd <= 1; ++hd) {
+    float hx = -0.20 + float(hd) * 0.056;
+    float headCyl = sdCylinderZ(p - vec3(hx, 0.172, 0.298), 0.018, 0.016);
+    float headGap = sdBox(p - vec3(hx, 0.172, 0.312), vec3(0.0018, 0.018, 0.008));
+    dMetal = min(dMetal, max(headCyl, -headGap));
+  }
+  // Twin chrome tension rollers + brushed steel capstan shafts
+  dMetal = min(dMetal, sdCylinderZ(p - vec3(-0.52, 0.194, 0.288), 0.018, 0.020));
+  dMetal = min(dMetal, sdCylinderZ(p - vec3(0.12, 0.194, 0.288), 0.018, 0.020));
+  dMetal = min(dMetal, sdCylinderZ(p - vec3(-0.44, 0.172, 0.292), 0.009, 0.022));
+  dMetal = min(dMetal, sdCylinderZ(p - vec3(0.04, 0.172, 0.292), 0.009, 0.022));
+  // Physical routed tape ribbon spanning tension rollers across the 3-head bridge
+  dTapeRib = min(dTapeRib, sdCapsule(p, vec3(-0.52, 0.194, 0.295), vec3(-0.20, 0.184, 0.304), 0.0035, 0.0035));
+  dTapeRib = min(dTapeRib, sdCapsule(p, vec3(-0.20, 0.184, 0.304), vec3(0.12, 0.194, 0.295), 0.0035, 0.0035));
+
+  // Brushed chrome faceplate border + thin chrome bezel around VU meters
+  float deckTrim = max(
+    sdRoundBox(p - vec3(0.0, 0.27, 0.315), vec3(0.755, 0.248, 0.012), 0.016),
+    -sdRoundBox(p - vec3(0.0, 0.27, 0.315), vec3(0.730, 0.224, 0.03), 0.010)
+  );
+  float vuTrim = max(
+    sdRoundBox(p - vec3(0.45, 0.37, 0.316), vec3(0.222, 0.086, 0.010), 0.008),
+    -sdRoundBox(p - vec3(0.45, 0.37, 0.316), vec3(0.208, 0.072, 0.025), 0.006)
+  );
+  res = minMat(res, vec2(min(dMetal, min(deckTrim, vuTrim)), float(PART_METAL)));
+
+  // --- 2) UPPER HERO: Detail-Maxed 1980s Broadcast Studio CRT Monitor (PVM / Ikegami Pedigree!) ---
+  vec3 qCrt = p - vec3(0.0, 1.11, -0.22);
+  float crtFront = sdRoundBox(qCrt, vec3(0.72, 0.54, 0.46), 0.038);
+  float crtBack = sdRoundBox(p - vec3(0.0, 1.11, -0.64), vec3(0.54, 0.40, 0.28), 0.055);
+  float crtBody = smin(crtFront, crtBack, 0.05);
+
+  float screenCavity = sdRoundBox(p - vec3(0.0, 1.16, 0.24), vec3(0.568, 0.418, 0.10), 0.044);
+  crtBody = max(crtBody, -screenCavity);
+
+  // Side cooling vent louvers (left & right flanks)
+  if (abs(abs(p.x) - 0.72) < 0.08 && p.y > 0.72 && p.y < 1.48 && p.z > -0.50 && p.z < 0.08) {
+    float slotY = mod(p.y + 0.025, 0.05) - 0.025;
+    float ventCut = sdBox(vec3(abs(p.x) - 0.72, slotY, p.z + 0.20), vec3(0.045, 0.009, 0.26));
+    crtBody = max(crtBody, -ventCut);
+  }
+  // Lower-left front broadcast speaker grille slots carved into CRT bezel!
+  if (p.z > 0.18 && p.x > -0.56 && p.x < -0.22 && p.y > 0.61 && p.y < 0.69) {
+    float spX = mod(p.x + 0.015, 0.030) - 0.015;
+    float spCut = sdBox(vec3(spX, p.y - 0.65, p.z - 0.24), vec3(0.005, 0.026, 0.025));
+    crtBody = max(crtBody, -spCut);
+  }
+
+  vec3 qPads = p - vec3(0.0, 0.55, -0.18);
+  qPads.xz = abs(qPads.xz) - vec2(0.56, 0.30);
+  float crtPads = sdRoundBox(qPads, vec3(0.07, 0.025, 0.07), 0.008);
+  res = minMat(res, vec2(min(crtBody, crtPads), float(PART_CRT_BOX)));
+
+  // Lower CRT knurled tracking dials + 4 recessed corner bezel bolts + iconic front rack-mount carry handles!
+  float crtMetal = 1e4;
+  for (int d = 0; d < 4; ++d) {
+    float dx = 0.22 + float(d) * 0.095;
+    vec3 qD = p - vec3(dx, 0.65, 0.245);
+    float dKnurl = 0.0012 * sin(atan(qD.y, qD.x) * 20.0);
+    crtMetal = min(crtMetal, sdCylinderZ(qD, 0.022 + dKnurl, 0.018) - 0.003);
+  }
+  // 4 subtle machined corner hex-socket bezel screws
+  vec3 qSc = p - vec3(0.0, 1.11, 0.242);
+  qSc.xy = abs(qSc.xy) - vec2(0.645, 0.475);
+  crtMetal = min(crtMetal, sdCylinderZ(qSc, 0.011, 0.006));
+  // Twin Sony PVM / broadcast rack-mount steel carry handles bolted to left & right front bezel flanks!
+  vec3 qHnd = vec3(abs(p.x) - 0.695, p.y - 1.14, p.z - 0.255);
+  if (length(qHnd) < 0.38) {
+    float hBar = sdCapsule(qHnd, vec3(0.050, -0.22, 0.042), vec3(0.050, 0.22, 0.042), 0.011, 0.011);
+    float hTop = sdCapsule(qHnd, vec3(0.010, 0.22, -0.015), vec3(0.050, 0.22, 0.042), 0.011, 0.011);
+    float hBot = sdCapsule(qHnd, vec3(0.010, -0.22, -0.015), vec3(0.050, -0.22, 0.042), 0.011, 0.011);
+    crtMetal = min(crtMetal, min(hBar, min(hTop, hBot)));
+  }
+  // Thin brushed-aluminum upper bezel accent rail right above screen
+  crtMetal = min(crtMetal, sdRoundBox(p - vec3(0.0, 1.618, 0.242), vec3(0.56, 0.007, 0.008), 0.002));
+  res = minMat(res, vec2(crtMetal, float(PART_METAL)));
+
+  // --- 3) TRUE CURVED 3D CONVEX CRT GLASS TUBE ---
+  vec3 qTube = p - vec3(0.0, 1.16, 0.18);
+  float r2 = dot(qTube.xy, qTube.xy);
+  float domeZ = 0.056 * max(0.0, 1.0 - r2 * 2.1);
+  float tubeGlass = sdRoundBox(qTube - vec3(0.0, 0.0, domeZ), vec3(0.558, 0.408, 0.038), 0.036);
+  res = minMat(res, vec2(tubeGlass, float(PART_CRT_GLS)));
+
+  // --- 4) TRIPLE MEMORIAL VIGIL CANDLE CLUSTER on left corner of mossy grave ledger! ---
+  if (length(p - vec3(-0.94, 0.16, 0.30)) < 0.44) {
+    float dCandle = 1e4;
+    float dFlame = 1e4;
+    for (int ci = 0; ci < 3; ++ci) {
+      vec3 cPos = (ci == 0) ? vec3(-0.96, 0.0, 0.20)
+                : (ci == 1) ? vec3(-0.82, 0.0, 0.36)
+                            : vec3(-1.05, 0.0, 0.39);
+      float cH = (ci == 0) ? 0.125 : (ci == 1) ? 0.075 : 0.045;
+      float cR = (ci == 0) ? 0.064 : (ci == 1) ? 0.050 : 0.044;
+      vec3 qc = p - cPos;
+      float drip = 0.007 * sin(atan(qc.z, qc.x) * (6.0 + float(ci)) + qc.y * 15.0) * smoothstep(0.02, cH * 1.8, qc.y);
+      float waxBody = sdCylinderY(qc - vec3(0.0, cH, 0.0), cR + drip, cH) - 0.005;
+      float waxPool = sdCylinderY(qc - vec3(0.0, 0.010, 0.0), cR * 1.42 + 0.010 * sin(atan(qc.z, qc.x) * 5.0 + float(ci)), 0.010) - 0.004;
+      float cup = length(qc - vec3(0.0, cH * 2.0 + 0.022, 0.0)) - cR * 0.78;
+      dCandle = min(dCandle, max(smin(waxBody, waxPool, 0.016), -cup));
+
+      float fSway = sin(u5.x * (6.8 + float(ci) * 1.9) + float(ci) * 2.1) * 0.0055
+                  + cos(u5.x * (11.1 + float(ci) * 1.3)) * 0.0035;
+      vec3 qf = qc - vec3(fSway, cH * 2.0 + 0.034, 0.0);
+      qf.xz *= (1.0 + max(0.0, qf.y) * 14.0);
+      float fSize = (ci == 0) ? 0.021 : (ci == 1) ? 0.017 : 0.014;
+      dFlame = min(dFlame, (length(qf * vec3(1.5, 0.55, 1.5)) - fSize) * 0.65);
+    }
+    res = minMat(res, vec2(dCandle, float(PART_CANDLE)));
+    res = minMat(res, vec2(dFlame, float(PART_FLAME)));
+  }
+
+  // --- 5) GLAZED CERAMIC MEMORIAL BUD VASE resting beside the vigil candles (front-left ledger) ---
+  {
+    vec3 vPos = vec3(-0.62, 0.0, 0.49);
+    if (length(p - (vPos + vec3(0.0, 0.14, 0.0))) < 0.24) {
+      vec3 qv = p - vPos;
+      float belly = 0.056 + 0.026 * sin(clamp(qv.y / 0.21, 0.0, 1.0) * PI * 1.15) - 0.020 * smoothstep(0.14, 0.22, qv.y);
+      float vOut = sdCylinderY(qv - vec3(0.0, 0.115, 0.0), belly, 0.115) - 0.006;
+      float vLip = length(vec2(length(qv.xz) - 0.040, qv.y - 0.226)) - 0.008;
+      float vHole = sdCylinderY(qv - vec3(0.0, 0.19, 0.0), 0.028, 0.075);
+      float dVase = max(min(vOut, vLip), -vHole);
+      res = minMat(res, vec2(dVase, float(PART_VASE)));
+    }
+  }
+
+  // --- 6) ARCHIVAL 7-INCH MAGNETIC TAPE REEL BOX + UNSPOOLED RIBBON COIL on right-front grave slab! ---
+  {
+    vec3 qTb = p - vec3(0.92, 0.024, 0.34);
+    if (length(qTb) < 0.44) {
+      qTb.xz *= rot2(-0.34);
+      float box = sdRoundBox(qTb, vec3(0.155, 0.022, 0.155), 0.004);
+      res = minMat(res, vec2(box, float(PART_TAPE_BOX)));
+    }
+    // Delicate unspooled magnetic tape ribbon curling from the archival box toward the deck & grass!
+    if (length(p - vec3(0.84, 0.02, 0.48)) < 0.42) {
+      dTapeRib = min(dTapeRib, sdCapsule(p, vec3(0.80, 0.020, 0.36), vec3(0.68, 0.012, 0.54), 0.0042, 0.0042));
+      dTapeRib = min(dTapeRib, sdCapsule(p, vec3(0.68, 0.012, 0.54), vec3(0.84, 0.009, 0.62), 0.0042, 0.0042));
+      dTapeRib = min(dTapeRib, sdCapsule(p, vec3(0.84, 0.009, 0.62), vec3(1.04, 0.004, 0.54), 0.0040, 0.0040));
+    }
+  }
+  res = minMat(res, vec2(dTapeRib, float(PART_TAPE_RIB)));
+
+  // --- 7) COILED DECK-TO-CRT SIGNAL PATCH CABLE + BRAIDED POWER CABLE draping into the cemetery grass ---
+  {
+    float dCab = min(
+      sdCapsule(p, vec3(0.75, 0.08, -0.05), vec3(0.95, 0.015, 0.12), 0.014, 0.014),
+      sdCapsule(p, vec3(0.95, 0.015, 0.12), vec3(1.12, -0.01, 0.42), 0.014, 0.014)
+    );
+    // Arching analog audio/video patch cord connecting right flank of tape deck up into the CRT chassis!
+    dCab = min(dCab, sdCapsule(p, vec3(0.76, 0.24, -0.18), vec3(0.89, 0.48, -0.24), 0.009, 0.009));
+    dCab = min(dCab, sdCapsule(p, vec3(0.89, 0.48, -0.24), vec3(0.73, 0.76, -0.20), 0.009, 0.009));
+    res = minMat(res, vec2(dCab, float(PART_IRON)));
+  }
+
+  return res;
+}
+
+// ----------------------------------------------------------------------------
+// Detail-Maxed 3D Wildflower Ecosystem Sprouting From CRT, Headstone & Grave!
+// ----------------------------------------------------------------------------
+vec2 mapBotanicals(vec3 p) {
+  float g = clamp(u5.y, 0.0, 1.0);
+  float bloom = clamp(u5.z, 0.0, 1.0);
+  float meadow = clamp(u5.w, 0.0, 1.0);
+  if (g < 0.01 && meadow < 0.01) return vec2(1e4, float(PART_STEM));
+
+  float bb = sdBox(p - vec3(0.0, 1.15, 0.16), vec3(2.45, 1.72, 1.85));
+  if (bb > 0.35) return vec2(bb, float(PART_STEM));
+
+  float wt = u9.x;
+  float swA = sin(wt * 1.12) * (0.028 + 0.052 * meadow + 0.024 * u2.z);
+  float swB = cos(wt * 0.88 + 1.4) * (0.025 + 0.046 * meadow + 0.022 * u2.y);
+
+  vec2 res = vec2(1e4, float(PART_STEM));
+
+  // 1) Pioneer Shoot (Right cooling vent -> nodding ivory cosmos!)
+  {
+    float g1 = clamp(g * 1.38, 0.0, 1.0);
+    vec3 a = vec3(0.71, 1.06, -0.02);
+    vec3 b = vec3(0.96 + swA * 0.4, 1.38, 0.14);
+    vec3 c = vec3(0.76 + swA, 1.88, 0.22 + swB * 0.3);
+    res = minMat(res, mapDelicateStem(p, a, b, c, g1, 0.0085, 0.0036, 0.135, 1.1));
+    vec3 tip = evalQuadBezier(a, b, c, g1);
+    float b1 = clamp((bloom * 1.25) * smoothstep(0.58, 1.0, g1), 0.0, 1.12);
+    res = minMat(res, mapBotanicalBloom(p, tip, normalize(vec3(0.42, 0.36, 0.84)), 0.165, b1, 7.0, 0.3 + swA, PART_PETAL_A));
+    res = minMat(res, mapFloretSprig(p, evalQuadBezier(a, b, c, 0.45 * g1), vec3(1.08 + swB, 1.62, 0.20), clamp((g1 - 0.35) * 1.6, 0.0, 1.0), 1.4));
+  }
+
+  // 2) Left Cooling Vent -> Twilight bluebell / lavender cosmos!
+  {
+    float g2 = clamp((g - 0.10) * 1.32, 0.0, 1.0);
+    vec3 a = vec3(-0.71, 1.10, -0.04);
+    vec3 b = vec3(-1.00 + swB * 0.5, 1.44, 0.16);
+    vec3 c = vec3(-0.72 + swB, 1.94, 0.20 - swA * 0.3);
+    res = minMat(res, mapDelicateStem(p, a, b, c, g2, 0.0085, 0.0036, 0.140, 2.7));
+    vec3 tip = evalQuadBezier(a, b, c, g2);
+    float b2 = clamp((bloom * 1.20) * smoothstep(0.56, 1.0, g2), 0.0, 1.10);
+    res = minMat(res, mapBotanicalBloom(p, tip, normalize(vec3(-0.48, 0.28, 0.83)), 0.172, b2, 6.0, 0.9 - swB, PART_PETAL_B));
+    res = minMat(res, mapFloretSprig(p, evalQuadBezier(a, b, c, 0.50 * g2), vec3(-1.08 + swA, 1.70, 0.16), clamp((g2 - 0.35) * 1.6, 0.0, 1.0), 2.9));
+  }
+
+  // 3) Upper-Left CRT Crown -> Tall arching ivory centerpiece!
+  {
+    float g3 = clamp((g - 0.22) * 1.38, 0.0, 1.0);
+    vec3 a = vec3(-0.26, 1.65, -0.10);
+    vec3 b = vec3(-0.42 + swA * 0.6, 2.04, 0.06);
+    vec3 c = vec3(-0.18 + swA * 1.1, 2.34, 0.18);
+    res = minMat(res, mapDelicateStem(p, a, b, c, g3, 0.0080, 0.0034, 0.125, 4.3));
+    vec3 tip = evalQuadBezier(a, b, c, g3);
+    float b3 = clamp((bloom * 1.24) * smoothstep(0.52, 1.0, g3), 0.0, 1.14);
+    res = minMat(res, mapBotanicalBloom(p, tip, normalize(vec3(-0.22, -0.18, 0.96)), 0.178, b3, 8.0, 1.2 + swB, PART_PETAL_A));
+  }
+
+  // 4) Upper-Right CRT Crown -> Warm evening primrose!
+  {
+    float g4 = clamp((g - 0.30) * 1.48, 0.0, 1.0);
+    vec3 a = vec3(0.24, 1.65, -0.14);
+    vec3 b = vec3(0.46 + swB * 0.6, 1.96, 0.04);
+    vec3 c = vec3(0.32 + swB * 1.1, 2.22, 0.20);
+    res = minMat(res, mapDelicateStem(p, a, b, c, g4, 0.0072, 0.0032, 0.115, 5.9));
+    vec3 tip = evalQuadBezier(a, b, c, g4);
+    float b4 = clamp((bloom * 1.16) * smoothstep(0.52, 1.0, g4), 0.0, 1.08);
+    res = minMat(res, mapBotanicalBloom(p, tip, normalize(vec3(0.38, -0.10, 0.92)), 0.148, b4, 5.0, 0.4 + swA, PART_PETAL_C));
+    res = minMat(res, mapFloretSprig(p, vec3(0.02, 1.65, -0.06), vec3(0.08 + swA * 0.8, 2.08, 0.14), clamp((g4 - 0.20) * 1.5, 0.0, 1.0), 4.8));
+  }
+
+  // 5) Right Seam Tendril curling past the VU meters!
+  {
+    float g5 = clamp((g - 0.16) * 1.35, 0.0, 1.0);
+    vec3 a = vec3(0.70, 0.56, 0.08);
+    vec3 b = vec3(0.92 + swA * 0.3, 0.58, 0.34);
+    vec3 c = vec3(0.84 + swA * 0.6, 0.86, 0.44);
+    res = minMat(res, mapDelicateStem(p, a, b, c, g5, 0.0075, 0.0032, 0.110, 7.2));
+    vec3 tip = evalQuadBezier(a, b, c, g5);
+    float b5 = clamp((bloom * 1.12) * smoothstep(0.60, 1.0, g5), 0.0, 1.05);
+    res = minMat(res, mapBotanicalBloom(p, tip, normalize(vec3(0.45, 0.18, 0.87)), 0.125, b5, 5.0, 2.1, PART_PETAL_C));
+  }
+
+  // 6) Left Seam Trailing Vine draping past the memorial vigil candle!
+  {
+    float g6 = clamp((g - 0.20) * 1.35, 0.0, 1.0);
+    vec3 a = vec3(-0.70, 0.56, 0.12);
+    vec3 b = vec3(-0.94 + swB * 0.3, 0.46, 0.36);
+    vec3 c = vec3(-0.84 + swB * 0.5, 0.16, 0.54);
+    res = minMat(res, mapDelicateStem(p, a, b, c, g6, 0.0075, 0.0032, 0.115, 8.8));
+    vec3 tip = evalQuadBezier(a, b, c, g6);
+    float b6 = clamp((bloom * 1.10) * smoothstep(0.60, 1.0, g6), 0.0, 1.05);
+    res = minMat(res, mapBotanicalBloom(p, tip, normalize(vec3(-0.35, 0.38, 0.85)), 0.128, b6, 6.0, 1.6, PART_PETAL_B));
+  }
+
+  // 7) Creeping ivy vine climbing up the weathered granite headstone arch + Cut Memorial Flower inside Ceramic Vase!
+  {
+    float gh = clamp(0.45 + g * 0.55, 0.0, 1.0);
+    res = minMat(res, mapDelicateStem(p, vec3(-0.74, 0.12, -0.95), vec3(-0.76, 1.18, -0.92), vec3(-0.56 + swA * 0.15, 2.18, -0.92), gh, 0.011, 0.004, 0.125, 3.4));
+    res = minMat(res, mapDelicateStem(p, vec3(-0.46, 1.66, -0.02), vec3(-0.62, 1.67, 0.16), vec3(-0.68 + swB * 0.2, 1.44, 0.24), clamp((g - 0.25) * 1.4, 0.0, 1.0), 0.0065, 0.0028, 0.085, 6.3));
+
+    // Always-present cut memorial white cosmos offering standing in the glazed ceramic bud vase beside the vigil candles!
+    vec3 va = vec3(-0.62, 0.20, 0.49);
+    vec3 vb = vec3(-0.65 + swA * 0.18, 0.36, 0.52);
+    vec3 vc = vec3(-0.58 + swA * 0.35, 0.50, 0.56);
+    res = minMat(res, mapDelicateStem(p, va, vb, vc, 1.0, 0.0055, 0.0028, 0.068, 9.1));
+    res = minMat(res, mapBotanicalBloom(p, vc, normalize(vec3(-0.18, 0.42, 0.88)), 0.095, 0.85 + 0.18 * bloom, 7.0, 0.7 + swB * 0.4, PART_PETAL_A));
+
+    // Organic low-profile tufted moss nestled snugly onto the stone shoulder cornice & grave plinth corner!
+    float dMoss = length((p - vec3(-0.66, 1.67, -1.06)) * vec3(1.4, 2.6, 1.8)) - 0.055;
+    dMoss = min(dMoss, length((p - vec3(-0.56, 1.69, -1.04)) * vec3(1.5, 2.8, 1.9)) - 0.048);
+    dMoss = min(dMoss, length((p - vec3(-1.02, 0.025, -0.22)) * vec3(0.9, 2.8, 0.8)) - 0.11);
+    dMoss += (fbm2(p.xy * 26.0 + p.z * 18.0) - 0.5) * 0.018;
+    res = minMat(res, vec2(dMoss, float(PART_STEM)));
+  }
+
+  // 7b) Lush 3D Cemetery Grass Tufts & Ferns hugging the wet granite grave ledger edges!
+  if (p.y > -0.08 && p.y < 0.52 && abs(p.x) < 1.55 && p.z > -0.8 && p.z < 1.05) {
+    vec2 gPts[4] = vec2[4](vec2(-1.14, 0.58), vec2(1.12, 0.54), vec2(-1.20, -0.18), vec2(1.18, -0.22));
+    for (int gi = 0; gi < 4; ++gi) {
+      vec2 gp = gPts[gi];
+      if (length(p.xz - gp) < 0.34) {
+        for (int bi = 0; bi < 3; ++bi) {
+          float ang = float(bi) * 2.1 + float(gi) * 1.3;
+          vec3 b0 = vec3(gp.x + cos(ang) * 0.04, -0.02, gp.y + sin(ang) * 0.04);
+          vec3 b1 = b0 + vec3(cos(ang) * 0.11 + swA * 0.5, 0.24 + 0.07 * float(bi), sin(ang) * 0.11);
+          res = minMat(res, vec2(sdCapsule(p, b0, b1, 0.007, 0.0018), float(PART_STEM)));
+        }
+      }
+    }
+  }
+
+  // 8) Act IV Climax Meadow Layered Wildflower Field (Midground + Foreground Depth Bokeh Blooms!)
+  if (meadow > 0.02) {
+    float gm = smoothstep(0.0, 0.48, meadow);
+    vec3 a7 = vec3(-1.32, 0.0, 0.25);
+    vec3 b7 = vec3(-1.44 + swA, 0.62, 0.38);
+    vec3 c7 = vec3(-1.18 + swA * 1.4, 1.14, 0.50);
+    res = minMat(res, mapDelicateStem(p, a7, b7, c7, gm, 0.009, 0.0035, 0.15, 10.4));
+    res = minMat(res, mapBotanicalBloom(p, evalQuadBezier(a7, b7, c7, gm), normalize(vec3(-0.28, 0.34, 0.90)), 0.17, gm, 7.0, 0.5, PART_PETAL_A));
+
+    vec3 a8 = vec3(1.30, 0.0, 0.22);
+    vec3 b8 = vec3(1.42 + swB, 0.58, 0.34);
+    vec3 c8 = vec3(1.16 + swB * 1.4, 1.08, 0.48);
+    res = minMat(res, mapDelicateStem(p, a8, b8, c8, gm, 0.009, 0.0035, 0.15, 12.1));
+    res = minMat(res, mapBotanicalBloom(p, evalQuadBezier(a8, b8, c8, gm), normalize(vec3(0.32, 0.30, 0.90)), 0.165, gm, 6.0, 1.9, PART_PETAL_B));
+
+    vec3 a9 = vec3(-1.02, -0.05, 1.25);
+    vec3 b9 = vec3(-1.12 + swB * 1.2, 0.38, 1.32);
+    vec3 c9 = vec3(-0.92 + swB * 1.8, 0.72, 1.38);
+    res = minMat(res, mapDelicateStem(p, a9, b9, c9, gm, 0.008, 0.0032, 0.12, 14.3));
+    res = minMat(res, mapBotanicalBloom(p, evalQuadBezier(a9, b9, c9, gm), normalize(vec3(0.25, 0.28, 0.92)), 0.145, gm, 5.0, 0.8, PART_PETAL_C));
+
+    vec3 a10 = vec3(1.06, -0.05, 1.18);
+    vec3 b10 = vec3(1.18 + swA * 1.2, 0.34, 1.28);
+    vec3 c10 = vec3(0.96 + swA * 1.8, 0.66, 1.36);
+    res = minMat(res, mapDelicateStem(p, a10, b10, c10, gm, 0.008, 0.0032, 0.12, 16.9));
+    res = minMat(res, mapBotanicalBloom(p, evalQuadBezier(a10, b10, c10, gm), normalize(vec3(-0.30, 0.32, 0.90)), 0.150, gm, 7.0, 2.3, PART_PETAL_A));
+  }
+
+  return res;
+}
+
+// ----------------------------------------------------------------------------
+// Complete Detail-Maxed Gravesite Scene SDF
+// ----------------------------------------------------------------------------
+vec2 mapScene(vec3 p) {
+  vec2 dp = p.xz - vec2(0.0, -0.35);
+  float edgeNoise = (fbm2(p.xz * 2.2 + vec2(4.2, 1.7)) - 0.5) * 0.35;
+  float rDist = max(abs(dp.x) - 1.22, abs(dp.y) - 0.98) + edgeNoise;
+  float hillMask = smoothstep(0.10, 2.20, rDist);
+  float hills = (fbm2(p.xz * 0.14 + vec2(2.7, 6.3)) - 0.40) * 1.15 * hillMask;
+  float distRise = smoothstep(4.0, 18.0, -p.z) * 0.85;
+  float groundY = hills + distRise;
+  vec2 res = vec2((p.y - groundY) * 0.88, float(PART_MEADOW));
+
+  // --- GRAVESITE HERO: Weathered Carved Granite Grave Ledger Slab + Arched Stele Headstone ---
+  {
+    float slabNoise = (fbm2(p.xz * 7.0) - 0.5) * 0.011;
+    // Chamfered mossy granite grave ledger stone supporting tape deck, CRT & vigil candle
+    float dPlinth = sdRoundBox(p - vec3(-0.08, -0.045, -0.30), vec3(1.12, 0.055, 0.96), 0.024) + slabNoise;
+    // Double-stepped memorial pedestal footing under main headstone
+    float dStep1 = sdRoundBox(p - vec3(-0.18, 0.065, -1.06), vec3(0.82, 0.085, 0.28), 0.022) + slabNoise;
+    float dStep2 = sdRoundBox(p - vec3(-0.18, 0.165, -1.06), vec3(0.70, 0.055, 0.22), 0.018) + slabNoise;
+    res = minMat(res, vec2(min(dPlinth, min(dStep1, dStep2)), float(PART_STONE)));
+  }
+
+  // Main Weathered Gothic-Shouldered Carved Granite Headstone rising behind & slightly left of CRT
+  {
+    vec3 qH = p - vec3(-0.18, 1.24, -1.08);
+    if (sdBox(qH, vec3(0.98, 1.64, 0.52)) < 0.35) {
+      qH.xy *= rot2(0.036);
+      float stoneChip = (fbm2(qH.xy * 8.5 + qH.z * 3.5) - 0.5) * 0.017;
+      // Subtle diagonal weathered crack running across upper-right corner of granite!
+      float crackD = abs((qH.x - 0.24) + (qH.y - 0.72) * 0.65 + sin(qH.y * 18.0) * 0.015);
+      float crackCut = smoothstep(0.013, 0.0, crackD) * smoothstep(0.42, 0.65, qH.y) * 0.009;
+
+      // Stepped gothic shoulder body + narrower upper crown + graceful semi-circular arch!
+      float lowerBody = sdRoundBox(qH - vec3(0.0, -0.34, 0.0), vec3(0.60, 0.78, 0.138), 0.026);
+      float upperNeck = sdRoundBox(qH - vec3(0.0, 0.44, 0.0), vec3(0.51, 0.32, 0.132), 0.022);
+      float shoulderCornice = sdRoundBox(qH - vec3(0.0, 0.42, 0.012), vec3(0.625, 0.042, 0.150), 0.012);
+      float archTop = sdCylinderZ(qH - vec3(0.0, 0.72, 0.0), 0.51, 0.132) - 0.022;
+      float dHead = min(min(lowerBody, upperNeck), min(shoulderCornice, archTop)) + stoneChip + crackCut;
+
+      // Double recessed arched stone border moulding on front face (+z)
+      vec3 qB = qH - vec3(0.0, 0.0, 0.128);
+      float inBox = sdRoundBox(qB - vec3(0.0, -0.22, 0.0), vec3(0.42, 0.80, 0.03), 0.015);
+      float inArch = sdCylinderZ(qB - vec3(0.0, 0.70, 0.0), 0.41, 0.03);
+      float groove = abs(min(inBox, inArch)) - 0.011;
+      if (qH.z > 0.06) dHead = max(dHead, -max(-groove, -(qH.z - 0.114)));
+
+      // Sculpted Celtic / Victorian Ring-Cross Relief + weathered horizontal epitaph flutes in upper granite arch!
+      if (qH.z > 0.08 && abs(qH.x) < 0.34 && qH.y > 0.42 && qH.y < 1.14) {
+        float cVert = sdBox(qH - vec3(0.0, 0.80, 0.132), vec3(0.022, 0.175, 0.028));
+        float cHorz = sdBox(qH - vec3(0.0, 0.86, 0.132), vec3(0.118, 0.022, 0.028));
+        float cRing = abs(length(qH.xy - vec2(0.0, 0.86)) - 0.082) - 0.014;
+        float dRing3 = max(cRing, abs(qH.z - 0.132) - 0.022);
+        float dCross = min(min(cVert, cHorz), dRing3);
+        dHead = max(dHead, -max(-dCross, -(qH.z - 0.112)));
+        // Raised central carved medallion boss inside cross center
+        float boss = length(qH - vec3(0.0, 0.86, 0.130)) - 0.024;
+        dHead = min(dHead, boss);
+        if (qH.y > 0.48 && qH.y < 0.62 && abs(qH.x) < 0.28) {
+          float fl = abs(mod(qH.y + 0.030, 0.060) - 0.030) - 0.007;
+          dHead += 0.006 * smoothstep(0.012, 0.0, fl);
+        }
+      }
+      res = minMat(res, vec2(dHead, float(PART_STONE)));
+    }
+  }
+
+  // Distant Background Cemetery Headstones + Stone Urn + Obelisk + Ornate Spearhead Fence + Weeping Cypress Silhouette!
+  if (p.z < -2.0 && p.z > -12.5 && p.y < 4.6) {
+    // Midground weathered carved stone memorial urn on left-back pedestal
+    vec3 qU = p - vec3(-1.72, 0.62, -2.85);
+    if (length(qU) < 0.90) {
+      float urnBase = sdRoundBox(qU - vec3(0.0, -0.34, 0.0), vec3(0.20, 0.28, 0.20), 0.015);
+      float urnBowl = length((qU - vec3(0.0, 0.10, 0.0)) * vec3(1.1, 0.85, 1.1)) - 0.18;
+      float urnLip = length(vec2(length(qU.xz) - 0.15, qU.y - 0.26)) - 0.024;
+      res = minMat(res, vec2(min(urnBase, min(urnBowl, urnLip)), float(PART_STONE)));
+    }
+
+    vec3 g1 = p - vec3(-2.35, 0.85, -4.4);
+    g1.xy *= rot2(-0.045);
+    float dG1 = min(sdRoundBox(g1 - vec3(0.0, -0.12, 0.0), vec3(0.36, 0.54, 0.10), 0.02), sdCylinderZ(g1 - vec3(0.0, 0.40, 0.0), 0.36, 0.10));
+
+    vec3 g2 = p - vec3(2.45, 0.92, -5.2);
+    g2.xy *= rot2(0.032);
+    float dG2 = min(sdRoundBox(g2 - vec3(0.0, -0.10, 0.0), vec3(0.42, 0.62, 0.11), 0.02), sdCylinderZ(g2 - vec3(0.0, 0.48, 0.0), 0.42, 0.11));
+
+    // Distant sculpted stone cross monument silhouette on right-back hill
+    vec3 g3 = p - vec3(1.42, 1.05, -7.8);
+    float dG3 = min(sdRoundBox(g3, vec3(0.08, 0.95, 0.08), 0.015), sdRoundBox(g3 - vec3(0.0, 0.38, 0.0), vec3(0.38, 0.08, 0.08), 0.015));
+
+    // Tapered gothic granite obelisk rising behind the right fence line
+    vec3 g4 = p - vec3(2.75, 1.35, -3.95);
+    float obW = mix(0.22, 0.09, clamp((g4.y + 1.0) / 2.2, 0.0, 1.0));
+    float dG4 = sdRoundBox(g4, vec3(obW, 1.05, obW), 0.015);
+
+    res = minMat(res, vec2(min(min(dG1, dG2), min(dG3, dG4)), float(PART_STONE)));
+
+    // Ornate wrought-iron cemetery fence with pointed finials & carved stone gate piers!
+    float dFz = abs(p.z + 6.4);
+    if (dFz < 0.32 && p.y > 0.0 && p.y < 2.25) {
+      float px = mod(p.x + 0.17, 0.34) - 0.17;
+      float picket = sdBox(vec3(px, p.y - 0.88, p.z + 6.4), vec3(0.015, 0.88, 0.015));
+      vec3 qFin = vec3(px, p.y - 1.80, p.z + 6.4);
+      float finial = (abs(qFin.x) * 2.2 + abs(qFin.y) + abs(qFin.z) * 2.2 - 0.085) * 0.45;
+      float railTop = sdBox(vec3(0.0, p.y - 1.56, p.z + 6.4), vec3(14.0, 0.022, 0.022));
+      float railMid = sdBox(vec3(0.0, p.y - 0.55, p.z + 6.4), vec3(14.0, 0.020, 0.020));
+      res = minMat(res, vec2(min(min(picket, finial), min(railTop, railMid)), float(PART_IRON)));
+      // Flanking carved stone fence gate piers at x = ±1.70
+      vec3 qPier = vec3(abs(p.x) - 1.70, p.y - 0.96, p.z + 6.4);
+      if (length(qPier) < 1.25) {
+        float pier = sdRoundBox(qPier, vec3(0.16, 0.96, 0.16), 0.018);
+        float cap = sdRoundBox(qPier - vec3(0.0, 0.98, 0.0), vec3(0.20, 0.06, 0.20), 0.012);
+        res = minMat(res, vec2(min(pier, cap), float(PART_STONE)));
+      }
+    }
+
+    // Poetic twisted bare cypress / weeping willow branches silhouetted on left-back sky framing the moon!
+    if (p.x < -0.5 && p.z < -6.8 && p.z > -9.2) {
+      float dTr = sdCapsule(p, vec3(-3.35, 0.2, -7.9), vec3(-2.85, 2.55, -7.8), 0.18, 0.09);
+      dTr = min(dTr, sdCapsule(p, vec3(-2.85, 2.55, -7.8), vec3(-1.55, 3.65, -7.6), 0.085, 0.024));
+      dTr = min(dTr, sdCapsule(p, vec3(-2.85, 2.55, -7.8), vec3(-3.85, 3.80, -8.1), 0.075, 0.022));
+      dTr = min(dTr, sdCapsule(p, vec3(-2.15, 3.12, -7.7), vec3(-1.02, 3.22, -7.5), 0.036, 0.012));
+      dTr = min(dTr, sdCapsule(p, vec3(-1.55, 3.65, -7.6), vec3(-0.78, 3.92, -7.5), 0.025, 0.009));
+      res = minMat(res, vec2(dTr, float(PART_IRON)));
+    }
+  }
+
+  res = minMat(res, mapHardware(p));
+  res = minMat(res, mapBotanicals(p));
+  return res;
+}
+
+vec3 calcNormal(vec3 p) {
+  vec2 e = vec2(0.0014, -0.0014);
+  return normalize(
+    e.xyy * mapScene(p + e.xyy).x +
+    e.yyx * mapScene(p + e.yyx).x +
+    e.yxy * mapScene(p + e.yxy).x +
+    e.xxx * mapScene(p + e.xxx).x
+  );
+}
+
+float calcAO(vec3 p, vec3 n) {
+  float ao = 0.0;
+  float sca = 1.0;
+  for (int i = 1; i <= 4; ++i) {
+    float h = 0.030 + 0.068 * float(i);
+    float d = mapScene(p + n * h).x;
+    ao += (h - d) * sca;
+    sca *= 0.72;
+  }
+  return clamp(1.0 - 1.65 * ao, 0.14, 1.0);
+}
+
+float calcSoftShadow(vec3 ro, vec3 rd, float tMax) {
+  float sh = 1.0;
+  float t = 0.04;
+  for (int i = 0; i < 20; ++i) {
+    float h = mapScene(ro + rd * t).x;
+    if (h < 0.0018) return 0.10;
+    sh = min(sh, 7.5 * h / t);
+    t += clamp(h, 0.03, 0.35);
+    if (t > tMax) break;
+  }
+  return clamp(sh, 0.10, 1.0);
+}
+
+// ----------------------------------------------------------------------------
+// Curved 3D CRT Glass Base Shading (Exports exact UV for Live Fluid ASCII CRT!)
+// ----------------------------------------------------------------------------
+vec3 shadeCrtGlassBase(vec3 hitPos, vec3 n, vec3 rd, out vec3 outCrtUvPack) {
+  vec2 suv = vec2((hitPos.x) / 0.525, (hitPos.y - 1.16) / 0.375);
+  float meadow = clamp(u5.w, 0.0, 1.0);
+  float r2 = dot(suv, suv);
+  vec2 puv = suv * (1.0 + 0.08 * r2);
+
+  vec2 qCorner = abs(puv) - vec2(0.84, 0.80);
+  float tubeEdge = length(max(qCorner, 0.0)) - 0.16;
+  float inside = 1.0 - smoothstep(-0.02, 0.02, tubeEdge);
+
+  // Pack exact curved screen UV in [0..1] (top-left = 0,0, bottom-right = 1,1) + insideMask into normalRgba!
+  float u01 = clamp(puv.x * 0.5 + 0.5, 0.0, 1.0);
+  float v01 = clamp(0.5 - puv.y * 0.5, 0.0, 1.0);
+  outCrtUvPack = vec3(u01, v01, inside);
+
+  // Dark smoked curved glass + subtle Fresnel room/moonlight reflections + delicate raindrop condensation beads!
+  vec3 glassBase = vec3(0.010, 0.016, 0.015);
+  float ndv = max(dot(n, -rd), 0.0);
+  float fres = mix(0.035, 0.52, pow(1.0 - ndv, 3.8));
+  vec3 reflDir = reflect(rd, n);
+  vec3 envRefl = mix(
+    vec3(0.03, 0.045, 0.07) * smoothstep(-0.2, 0.8, reflDir.y),
+    vec3(0.12, 0.16, 0.28) * smoothstep(-0.1, 0.9, reflDir.y),
+    meadow
+  );
+  float keySpec = pow(max(dot(reflDir, normalize(vec3(0.32, 0.65, 0.65))), 0.0), 48.0);
+  envRefl += mix(vec3(0.18, 0.22, 0.28), vec3(0.85, 0.82, 0.72), meadow) * keySpec * 0.42;
+
+  // Tiny raindrop condensation beads clinging to outer curved glass edges!
+  vec2 dropUv = puv * vec2(14.0, 10.5) + vec2(0.0, u5.x * 0.18);
+  vec2 dCell = floor(dropUv);
+  vec2 dF = fract(dropUv) - 0.5;
+  vec2 dRnd = hash22(dCell);
+  float bead = smoothstep(0.11, 0.03, length(dF - (dRnd - 0.5) * 0.65)) * step(0.82, dRnd.x) * smoothstep(0.35, 0.95, length(puv));
+  envRefl += mix(vec3(0.35, 0.68, 0.58), vec3(0.95, 0.85, 0.68), meadow) * bead * 0.36;
+
+  return glassBase + envRefl * fres;
+}
+
+// ----------------------------------------------------------------------------
+// Detail-Maxed Tape Deck Faceplate: Graduated VU Meters, Tape Path, Jewel LED
+// ----------------------------------------------------------------------------
+vec3 shadeDeckFaceplate(vec3 p, vec3 baseCol, float crtLightPower) {
+  vec3 col = baseCol;
+  if (p.z > 0.23) {
+    if (p.x > 0.24 && p.x < 0.66 && p.y > 0.295 && p.y < 0.445) {
+      float meterIdx = (p.x < 0.45) ? 0.0 : 1.0;
+      vec2 mCenter = vec2(mix(0.345, 0.555, meterIdx), 0.37);
+      vec2 muv = (p.xy - mCenter) / vec2(0.088, 0.058);
+      if (abs(muv.x) < 1.0 && abs(muv.y) < 1.0) {
+        float vuLevel = (meterIdx < 0.5) ? u6.y : u6.z;
+        float lamp = (0.35 + 0.65 * crtLightPower) * (1.0 - 0.90 * u6.w);
+        float mVig = clamp(1.0 - dot(muv, muv) * 0.35, 0.25, 1.0);
+        vec3 face = vec3(1.00, 0.70, 0.32) * (0.94 * mVig) * lamp;
+
+        vec2 pivot = vec2(0.0, -1.15);
+        vec2 dp = muv - pivot;
+        float rArc = length(dp);
+        float aArc = atan(dp.x, dp.y);
+        // Main calibrated scale arc + 9 fine radial decibel tick marks!
+        float scaleLine = smoothstep(0.040, 0.013, abs(rArc - 1.48)) * step(abs(aArc), 0.52);
+        float tickA = abs(mod(aArc + 0.065, 0.13) - 0.065);
+        float ticks = smoothstep(0.014, 0.004, tickA) * step(1.46, rArc) * step(rArc, 1.62) * step(abs(aArc), 0.52);
+        vec3 scaleCol = (aArc > 0.18) ? vec3(0.88, 0.16, 0.10) : vec3(0.12, 0.09, 0.06);
+        face = mix(face, scaleCol, clamp(scaleLine + ticks, 0.0, 1.0) * 0.88);
+
+        float needleAng = mix(-0.46, 0.46, clamp(vuLevel, 0.0, 1.0));
+        vec2 nDir = vec2(sin(needleAng), cos(needleAng));
+        float dNeedle = sdSegment2D(muv, pivot, pivot + nDir * 1.64);
+        face = mix(face, vec3(0.05, 0.03, 0.02), smoothstep(0.024, 0.007, dNeedle));
+        return face;
+      }
+    }
+
+    // Crisp recessed red REC jewel LED + soft amber TAPE RUN LED
+    if (p.z > 0.305) {
+      float dLed = length(p.xy - vec2(0.245, 0.245));
+      if (dLed < 0.018) {
+        float ledOn = (1.0 - 0.92 * u6.w) * (0.78 + 0.22 * sin(u5.x * PI));
+        col = mix(col, vec3(0.95, 0.16, 0.10), smoothstep(0.011, 0.005, dLed) * 0.85);
+        col += vec3(1.00, 0.24, 0.12) * exp(-dLed * 145.0) * 2.1 * ledOn;
+      }
+    }
+
+    // Smoked tape bay interior + progressive spool transfer + routed magnetic tape strand!
+    if (p.x > -0.58 && p.x < 0.18 && p.y > 0.145 && p.y < 0.455) {
+      col = mix(col, vec3(0.018, 0.020, 0.024), 0.86);
+      float prog = clamp(u5.x / 44.0, 0.0, 1.0);
+      float rPackL = length(p.xy - vec2(-0.37, 0.305));
+      float rPackR = length(p.xy - vec2(-0.03, 0.305));
+      float limL = mix(0.102, 0.072, prog);
+      float limR = mix(0.070, 0.100, prog);
+      if ((rPackL > 0.035 && rPackL < limL) || (rPackR > 0.035 && rPackR < limR)) {
+        float rings = 0.85 + 0.15 * sin(min(rPackL, rPackR) * 420.0);
+        col = mix(col, vec3(0.10, 0.058, 0.034) * rings, 0.88);
+      }
+      float dRibbon = abs(p.y - 0.175);
+      if (p.x > -0.52 && p.x < 0.12 && dRibbon < 0.008) {
+        col = mix(col, vec3(0.20, 0.13, 0.08), smoothstep(0.008, 0.002, dRibbon));
+      }
+      float bayGlow = exp(-abs(p.y - 0.305) * 16.0) * 0.12 * crtLightPower;
+      col += vec3(0.95, 0.62, 0.28) * bayGlow;
+    }
+  }
+  return col;
+}
+
+// ----------------------------------------------------------------------------
+// Midnight Sky + Crescent Moon + Shooting Star + Volumetric Moonlight God-Rays!
+// ----------------------------------------------------------------------------
+vec3 evalSky(vec3 rd) {
+  float meadow = clamp(u5.w, 0.0, 1.0);
+  float collapse = clamp(u6.w, 0.0, 1.0);
+  float sec = u5.x;
+
+  vec3 darkNight = mix(vec3(0.008, 0.011, 0.018), vec3(0.018, 0.024, 0.038), smoothstep(-0.2, 0.7, rd.y));
+  darkNight *= (1.0 - 0.94 * collapse);
+  if (meadow < 0.005) return darkNight;
+
+  float hy = clamp(rd.y, 0.0, 1.0);
+  vec3 horizonBand = vec3(0.052, 0.060, 0.125) + vec3(0.15, 0.068, 0.042) * exp(-hy * 10.5) * (0.55 + 0.45 * u2.w);
+  vec3 midSky      = vec3(0.012, 0.020, 0.056);
+  vec3 zenithCol   = vec3(0.004, 0.007, 0.020);
+  vec3 sky = mix(horizonBand, midSky, smoothstep(0.0, 0.24, hy));
+  sky = mix(sky, zenithCol, smoothstep(0.18, 0.72, hy));
+
+  if (rd.y > -0.02) {
+    vec2 cloudUv = rd.xz / (rd.y + 0.30) * 0.62 + vec2(sec * 0.010, -sec * 0.005);
+    float cNoise = fbm2(cloudUv);
+    float cloudMask = smoothstep(0.48, 0.80, cNoise) * smoothstep(0.02, 0.20, rd.y) * smoothstep(0.68, 0.22, rd.y);
+    vec3 cloudCol = mix(vec3(0.036, 0.052, 0.108), vec3(0.28, 0.21, 0.19), 0.30 + 0.35 * u2.w);
+    sky = mix(sky, cloudCol, cloudMask * 0.42);
+  }
+
+  vec3 moonDir = normalize(vec3(0.16, 0.31, -0.937));
+  float mDot = dot(rd, moonDir);
+  float mAng = acos(clamp(mDot, -1.0, 1.0));
+  sky += vec3(0.72, 0.64, 0.52) * exp(-mAng * 12.0) * 0.24;
+  sky += vec3(0.20, 0.30, 0.58) * exp(-mAng * 3.6) * 0.12;
+
+  float godAmt = clamp(u9.z, 0.0, 1.5);
+  if (godAmt > 0.01 && mDot > 0.2) {
+    vec3 mR = normalize(cross(moonDir, vec3(0.0, 1.0, 0.0)));
+    vec3 mU = cross(mR, moonDir);
+    float rayAng = atan(dot(rd, mU), dot(rd, mR));
+    float spokes = pow(0.5 + 0.5 * cos(rayAng * 9.0 + sec * 0.12), 4.0) * 0.65
+                 + pow(0.5 + 0.5 * sin(rayAng * 15.0 - sec * 0.08), 5.0) * 0.35;
+    sky += vec3(0.55, 0.65, 0.92) * spokes * exp(-mAng * 2.4) * 0.18 * godAmt;
+  }
+
+  if (mAng < 0.08) {
+    vec3 mRight = normalize(cross(moonDir, vec3(0.0, 1.0, 0.0)));
+    vec3 mU = cross(mRight, moonDir);
+    vec2 mUv = vec2(dot(rd, mRight), dot(rd, mU));
+    float dMoon = length(mUv) - 0.044;
+    float dShadow = length(mUv - vec2(0.017, 0.010)) - 0.040;
+    float crescent = smoothstep(0.0018, -0.0018, dMoon) * smoothstep(-0.003, 0.005, dShadow);
+    sky += vec3(1.25, 1.16, 0.98) * crescent;
+  }
+
+  float streak = clamp(u14.y, 0.0, 1.0);
+  if (streak > 0.01 && streak < 0.99 && rd.z < -0.2 && rd.y > 0.05) {
+    vec2 skyP = rd.xy / max(0.35, -rd.z);
+    vec2 sHead = mix(vec2(-0.38, 0.54), vec2(0.32, 0.26), streak);
+    vec2 sTail = sHead + normalize(vec2(-0.70, 0.28)) * 0.18 * sin(streak * PI);
+    float dStr = sdSegment2D(skyP, sHead, sTail);
+    float fadeS = sin(streak * PI);
+    sky += vec3(1.0, 0.94, 0.80) * exp(-dStr * 460.0) * 1.45 * fadeS;
+    sky += vec3(0.65, 0.78, 1.0) * exp(-dStr * 135.0) * 0.26 * fadeS;
+  }
+
+  if (rd.y > 0.02) {
+    for (int sl = 0; sl < 2; ++sl) {
+      float scale = (sl == 0) ? 46.0 : 88.0;
+      vec2 sGrid = rd.xy / max(0.35, abs(rd.z) + 0.22) * scale;
+      vec2 sId = floor(sGrid) + float(sl) * 131.0;
+      vec2 sF = fract(sGrid) - 0.5;
+      vec2 sRand = hash22(sId);
+      float sProb = step((sl == 0) ? 0.88 : 0.91, sRand.x);
+      float dStar = length(sF - (sRand - 0.5) * 0.68);
+      float twinkle = 0.58 + 0.42 * sin(sec * (2.0 + 3.2 * sRand.y) + sRand.x * 42.0);
+      float rad = (sl == 0) ? 0.075 : 0.055;
+      float starBright = smoothstep(rad, 0.010, dStar) * sProb * twinkle * smoothstep(0.02, 0.24, rd.y);
+      vec3 starTint = mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.88, 0.70), sRand.y);
+      sky += starTint * starBright * ((sl == 0) ? 1.50 : 0.88);
+    }
+  }
+
+  return mix(darkNight, sky, meadow);
+}
+
+// ----------------------------------------------------------------------------
+// Volumetric CRT Beam + Vigil Candle Halo + Dust Motes & Rising Fireflies!
+// ----------------------------------------------------------------------------
+vec3 evalAtmosphericParticles(vec3 camPos, vec3 rd, float hitDist) {
+  float meadow = clamp(u5.w, 0.0, 1.0);
+  float power = clamp(u8.y, 0.0, 1.0) * (1.0 - 0.94 * clamp(u6.w, 0.0, 1.0));
+  float fireflyMix = clamp(u8.x, 0.0, 1.0);
+  float sec = u5.x;
+  float rms = clamp(u2.x, 0.0, 1.5);
+  float choir = clamp(u2.z, 0.0, 1.5);
+  float candleF = 0.85 + 0.15 * sin(sec * 8.3) * cos(sec * 13.7);
+
+  vec3 acc = vec3(0.0);
+
+  // Soft warm halos around all 3 flickering memorial vigil candle flames!
+  vec3 cFlames[3] = vec3[3](
+    vec3(-0.96, 0.28, 0.20),
+    vec3(-0.82, 0.18, 0.36),
+    vec3(-1.05, 0.12, 0.39)
+  );
+  for (int ci = 0; ci < 3; ++ci) {
+    vec3 toFl = cFlames[ci] - camPos;
+    float tFl = dot(toFl, rd);
+    if (tFl > 0.15 && tFl < hitDist + 0.12) {
+      float dFl = length(toFl - rd * tFl);
+      float cVis = (1.0 - 0.88 * clamp(u6.w, 0.0, 1.0)) * (0.82 + 0.18 * sin(sec * (8.3 + float(ci) * 2.1)));
+      acc += vec3(1.00, 0.54, 0.15) * exp(-dFl * (ci == 0 ? 9.5 : 12.5)) * (ci == 0 ? 0.38 : 0.26) * cVis;
+    }
+  }
+
+  // Ground-hugging nocturnal cemetery mist drifting softly behind the grave & wrought-iron fence!
+  if (rd.y > -0.18 && rd.y < 0.22 && hitDist > 1.8) {
+    float mistT = clamp(min(hitDist, 9.0) - 1.8, 0.0, 7.2) / 7.2;
+    vec3 pMist = camPos + rd * min(hitDist * 0.72, 5.5);
+    float mHeight = exp(-max(0.0, pMist.y - 0.05) * 1.85);
+    float mCurl = fbm2(pMist.xz * 0.42 + vec2(sec * 0.065, -sec * 0.030));
+    vec3 mistCol = mix(vec3(0.07, 0.14, 0.15), vec3(0.18, 0.24, 0.38), meadow);
+    acc += mistCol * mistT * mHeight * smoothstep(0.32, 0.78, mCurl) * 0.22 * (1.0 - 0.90 * clamp(u6.w, 0.0, 1.0));
+  }
+
+  // Volumetric CRT Phosphor Beam
+  vec3 crtCenter = vec3(0.0, 1.16, 0.24);
+  vec3 toCrt = crtCenter - camPos;
+  float tClosest = clamp(dot(toCrt, rd), 0.15, min(hitDist, 5.2));
+  vec3 pBeam = camPos + rd * tClosest;
+  vec3 fromCrt = pBeam - crtCenter;
+  if (fromCrt.z > -0.15 && power > 0.01) {
+    float coneR = 0.40 + max(0.0, fromCrt.z) * 0.52;
+    float radial = length(fromCrt.xy) / coneR;
+    float coneFalloff = exp(-radial * radial * 2.6) * exp(-max(0.0, fromCrt.z) * 0.85);
+    vec3 beamCol = mix(vec3(0.24, 0.76, 0.58), vec3(0.98, 0.70, 0.36), meadow * 0.65);
+    acc += beamCol * coneFalloff * (0.070 + 0.062 * rms) * power;
+  }
+
+  int count = (fireflyMix > 0.05) ? 38 : 16;
+  for (int i = 0; i < count; ++i) {
+    float fi = float(i);
+    float h1 = hash11(fi * 13.7 + 1.3);
+    float h2 = hash11(fi * 29.3 + 5.7);
+    float h3 = hash11(fi * 47.1 + 9.1);
+
+    float driftY = fract(h2 + sec * (0.024 + 0.036 * h3) * (0.4 + 0.95 * fireflyMix));
+    float spreadX = mix(1.4, 3.6, fireflyMix);
+    float spreadY = mix(2.2, 4.4, fireflyMix);
+    vec3 fPos = vec3(
+      (h1 - 0.5) * 2.0 * spreadX + sin(sec * (0.65 + h3) + fi * 2.1) * 0.24,
+      0.16 + driftY * spreadY,
+      mix(-0.4, 1.65, h3) + cos(sec * 0.55 + fi) * 0.28
+    );
+
+    vec3 rel = fPos - camPos;
+    float tF = dot(rel, rd);
+    if (tF > 0.25 && tF < hitDist) {
+      float dPerp = length(rel - rd * tF);
+      float pulse = 0.38 + 0.62 * sin(sec * (1.8 + 2.4 * h1) + fi * 4.3);
+      float size = mix(0.007, 0.016, fireflyMix) * (0.7 + 0.55 * h2);
+      float core = exp(-(dPerp * dPerp) / max(size * size, 1e-5));
+      float halo = exp(-dPerp / (size * 5.8)) * 0.36;
+
+      float nearCrt = exp(-length(fPos - crtCenter) * 0.85) * power;
+      float vis = max(nearCrt * (0.45 + 0.55 * choir), fireflyMix * pulse * (0.95 + 0.35 * u2.w));
+      vec3 fCol = mix(vec3(0.72, 0.94, 0.82), vec3(1.00, 0.78, 0.34), fireflyMix * 0.90 + 0.10 * h1);
+      acc += fCol * (core + halo) * vis * 0.76;
+    }
+  }
+
+  return acc;
+}
+
+// ----------------------------------------------------------------------------
+// Detail-Maxed PBR + Candlelight + Wet Granite + Subsurface Botanical Shading
+// ----------------------------------------------------------------------------
+vec3 shadeSolid(vec3 p, vec3 n, vec3 rd, uint hitId) {
+  float meadow = clamp(u5.w, 0.0, 1.0);
+  float power = clamp(u8.y, 0.0, 1.0) * (1.0 - 0.95 * clamp(u6.w, 0.0, 1.0));
+  float rms = clamp(u2.x, 0.0, 1.5);
+  float brass = clamp(u2.w, 0.0, 1.5);
+  float sec = u5.x;
+  float candleF = (0.85 + 0.15 * sin(sec * 8.3) * cos(sec * 13.7)) * (1.0 - 0.85 * clamp(u6.w, 0.0, 1.0));
+
+  if (hitId == PART_FLAME) {
+    return vec3(2.8, 1.65, 0.45) * candleF;
+  }
+
+  vec3 albedo = vec3(0.12);
+  float rough = 0.55;
+  float metal = 0.0;
+  float sssAmt = 0.0;
+
+  if (hitId == PART_MEADOW) {
+    float windWave = fbm2(p.xz * vec2(0.75, 1.8) + vec2(u9.x * 0.16, -u9.x * 0.07));
+    float fineBlade = fbm2(p.xz * vec2(11.0, 5.0));
+    albedo = mix(vec3(0.012, 0.038, 0.026), vec3(0.032, 0.088, 0.046), windWave * 0.65 + fineBlade * 0.35);
+    rough = 0.96;
+  } else if (hitId == PART_STONE) {
+    // Wet weathered carved granite with rain-streaked mineral veins & creeping emerald moss/lichen!
+    float grainS = fbm2(p.xy * 6.0 + p.z * 3.5);
+    float microSpec = noise2(p.xy * 48.0 + p.z * 24.0);
+    float rainStreak = fbm2(vec2(p.x * 16.0, p.y * 1.4));
+    float lichen = fbm2(p.xy * 12.0 + vec2(2.1, 7.3));
+    float mossMask = smoothstep(0.58, 0.02, p.y) * smoothstep(0.32, 0.72, lichen);
+    vec3 granite = mix(vec3(0.088, 0.095, 0.108), vec3(0.185, 0.194, 0.208), grainS * 0.75 + microSpec * 0.25);
+    granite *= (0.82 + 0.22 * rainStreak);
+    vec3 mossCol = vec3(0.032, 0.084, 0.044);
+    albedo = mix(granite, mossCol, mossMask * 0.76);
+    rough = mix(0.56, 0.26, smoothstep(0.35, 0.80, rainStreak)); // wet rain-beaded granite!
+  } else if (hitId == PART_IRON) {
+    albedo = vec3(0.036, 0.040, 0.048);
+    rough = 0.42;
+    metal = 0.82;
+  } else if (hitId == PART_CANDLE) {
+    albedo = vec3(0.86, 0.78, 0.64);
+    rough = 0.36;
+    sssAmt = 0.95; // Warm glowing melted wax translucency!
+  } else if (hitId == PART_CRT_BOX) {
+    float peb = hash21(floor(p.xy * 190.0 + p.z * 90.0)) * 0.020;
+    albedo = vec3(0.075, 0.082, 0.092) + peb;
+    rough = 0.48;
+  } else if (hitId == PART_DECK) {
+    float brush = noise2(vec2(p.x * 4.0, p.y * 150.0)) * 0.035;
+    albedo = vec3(0.135, 0.145, 0.160) + brush;
+    rough = 0.28;
+    metal = 0.74;
+  } else if (hitId == PART_METAL) {
+    // Anisotropic concentric lathe sheen on the spinning aluminum reels!
+    float rL = length(p.xy - vec2(-0.37, 0.308));
+    float rR = length(p.xy - vec2(-0.03, 0.308));
+    float lathe = 0.93 + 0.07 * sin(min(rL, rR) * 420.0);
+    albedo = vec3(0.56, 0.58, 0.62) * lathe;
+    rough = 0.18;
+    metal = 0.93;
+  } else if (hitId == PART_TAPE_BOX) {
+    // Archival 7-inch magnetic tape reel box with Copperplate & Risograph rag/vermilion/cobalt label stripe!
+    vec3 qb = p - vec3(0.92, 0.024, 0.34);
+    qb.xz *= rot2(-0.34);
+    float stripe = smoothstep(0.015, 0.022, qb.z) * smoothstep(0.075, 0.068, qb.z);
+    float cobaltBand = smoothstep(-0.08, -0.072, qb.z) * smoothstep(-0.04, -0.048, qb.z);
+    float paperGrain = (noise2(qb.xz * 120.0) - 0.5) * 0.04;
+    vec3 rag = vec3(0.78, 0.73, 0.64) + paperGrain;
+    albedo = mix(rag, vec3(0.68, 0.18, 0.12), stripe * 0.90);
+    albedo = mix(albedo, vec3(0.11, 0.22, 0.42), cobaltBand * 0.90);
+    rough = 0.72;
+  } else if (hitId == PART_TAPE_RIB) {
+    // Glossy dark ferric-oxide magnetic tape spool & coiled unspooled ribbon
+    float coil = 0.86 + 0.14 * sin(length(p.xy - vec2(-0.37, 0.308)) * 520.0);
+    albedo = vec3(0.13, 0.068, 0.038) * coil;
+    rough = 0.22;
+    metal = 0.35;
+  } else if (hitId == PART_VASE) {
+    // Hand-thrown midnight-cobalt glazed ceramic memorial bud vase with subtle stoneware crackle
+    float glaze = fbm2(p.xy * 18.0 + p.z * 14.0);
+    albedo = mix(vec3(0.055, 0.115, 0.225), vec3(0.12, 0.22, 0.36), glaze);
+    rough = 0.18;
+    metal = 0.12;
+  } else if (hitId == PART_REC_KEY) {
+    // Anodized vermilion-red REC piano-key switch
+    albedo = vec3(0.72, 0.14, 0.10);
+    rough = 0.26;
+    metal = 0.45;
+  } else if (hitId == PART_STEM) {
+    float leafVar = fbm2(p.xy * 10.0);
+    albedo = mix(vec3(0.045, 0.125, 0.078), vec3(0.095, 0.210, 0.118), leafVar);
+    rough = 0.46;
+    sssAmt = 0.58;
+  } else if (hitId == PART_PETAL_A) {
+    float vein = 0.92 + 0.08 * sin(p.x * 95.0 + p.y * 75.0);
+    albedo = vec3(0.92, 0.88, 0.78) * vein;
+    rough = 0.40;
+    sssAmt = 0.92;
+  } else if (hitId == PART_PETAL_B) {
+    float vein = 0.92 + 0.08 * sin(p.x * 95.0 - p.y * 75.0);
+    albedo = vec3(0.52, 0.54, 0.86) * vein;
+    rough = 0.40;
+    sssAmt = 0.92;
+  } else if (hitId == PART_PETAL_C) {
+    float vein = 0.92 + 0.08 * sin(p.x * 85.0 + p.y * 85.0);
+    albedo = vec3(0.94, 0.72, 0.48) * vein;
+    rough = 0.40;
+    sssAmt = 0.92;
+  } else if (hitId == PART_STAMEN) {
+    float stip = noise2(p.xy * 130.0);
+    albedo = mix(vec3(0.84, 0.50, 0.12), vec3(1.00, 0.76, 0.26), stip);
+    rough = 0.52;
+    sssAmt = 0.50;
+  }
+
+  float ao = calcAO(p, n);
+
+  // Light 1: Live CRT Phosphor Area Light
+  vec3 crtPos = vec3(0.0, 1.16, 0.36);
+  vec3 toCrt = crtPos - p;
+  float crtDist = max(length(toCrt), 0.18);
+  vec3 crtDir = toCrt / crtDist;
+  float crtWrap = clamp((dot(n, crtDir) + 0.36) / 1.36, 0.0, 1.0);
+  float crtAtten = 1.0 / (1.0 + 0.92 * crtDist * crtDist);
+  vec3 crtCol = mix(vec3(0.38, 0.92, 0.72), vec3(1.00, 0.76, 0.42), meadow * 0.62 + 0.16 * u1.w);
+  float crtStr = (1.18 + 0.62 * rms) * power;
+
+  // Light 2: Real Warm Flickering Memorial Candlelight!
+  vec3 cdlPos = vec3(-0.96, 0.28, 0.24);
+  vec3 toCdl = cdlPos - p;
+  float cdlDist = max(length(toCdl), 0.08);
+  vec3 cdlDir = toCdl / cdlDist;
+  float cdlWrap = clamp((dot(n, cdlDir) + 0.30) / 1.30, 0.0, 1.0);
+  float cdlAtten = 1.0 / (1.0 + 3.2 * cdlDist * cdlDist);
+  vec3 cdlCol = vec3(1.00, 0.56, 0.18);
+  float cdlStr = 1.25 * candleF;
+
+  // Light 3: Silver-Indigo Back-Top Moonlight Rim Key
+  vec3 moonDir = normalize(vec3(0.28, 0.68, -0.68));
+  float moonNdl = max(dot(n, moonDir), 0.0);
+  float moonShadow = calcSoftShadow(p + n * 0.01, moonDir, 4.5);
+  vec3 moonCol = mix(vec3(0.14, 0.20, 0.34), vec3(0.56, 0.68, 0.96), meadow);
+  float moonStr = mix(0.26, 0.95 + 0.30 * brass, meadow) * (1.0 - 0.90 * u6.w);
+
+  // Light 4: Soft Front Fill
+  vec3 fillDir = normalize(vec3(-0.55, 0.42, 0.72));
+  float fillNdl = max(dot(n, fillDir), 0.0);
+  vec3 fillCol = mix(vec3(0.18, 0.14, 0.11), vec3(0.48, 0.36, 0.28), meadow);
+  float fillStr = mix(0.16, 0.28, meadow) * (1.0 - 0.92 * u6.w);
+
+  vec3 vDir = -rd;
+  vec3 diff = vec3(0.0);
+  vec3 spec = vec3(0.0);
+
+  diff += albedo * crtCol * crtWrap * crtAtten * crtStr * (1.0 - metal * 0.72);
+  diff += albedo * cdlCol * cdlWrap * cdlAtten * cdlStr * (1.0 - metal * 0.72);
+  diff += albedo * moonCol * moonNdl * moonShadow * moonStr * (1.0 - metal * 0.72);
+  diff += albedo * fillCol * fillNdl * fillStr * (1.0 - metal * 0.72);
+
+  if (hitId != PART_MEADOW) {
+    float rim = pow(1.0 - max(dot(n, vDir), 0.0), 3.6);
+    spec += moonCol * rim * (0.10 + 0.40 * meadow) * (1.0 - 0.90 * u6.w);
+  }
+
+  float specPow = mix(96.0, 12.0, rough * rough);
+  vec3 f0 = mix(vec3(0.04), albedo, metal);
+  vec3 hCrt = normalize(crtDir + vDir);
+  vec3 hCdl = normalize(cdlDir + vDir);
+  vec3 hMoon = normalize(moonDir + vDir);
+
+  spec += f0 * crtCol * pow(max(dot(n, hCrt), 0.0), specPow) * crtAtten * crtStr * (1.2 - rough);
+  spec += f0 * cdlCol * pow(max(dot(n, hCdl), 0.0), specPow) * cdlAtten * cdlStr * (1.2 - rough);
+  spec += f0 * moonCol * pow(max(dot(n, hMoon), 0.0), specPow) * moonShadow * moonStr * (1.1 - rough);
+
+  vec3 sss = vec3(0.0);
+  if (sssAmt > 0.01) {
+    float backCrt = pow(clamp(dot(vDir, -crtDir), 0.0, 1.0), 2.0) + 0.32;
+    float backMoon = pow(clamp(dot(vDir, -moonDir), 0.0, 1.0), 2.2) + 0.25;
+    sss += albedo * crtCol * backCrt * crtAtten * crtStr * sssAmt * 0.78;
+    sss += albedo * cdlCol * cdlAtten * cdlStr * sssAmt * (hitId == PART_CANDLE ? 1.45 : 0.45);
+    sss += albedo * moonCol * backMoon * moonStr * sssAmt * 0.65;
+    sss += albedo * vec3(1.0, 0.88, 0.68) * (0.10 + 0.14 * brass) * meadow * sssAmt;
+  }
+
+  vec3 ambCol = mix(vec3(0.014, 0.018, 0.026), vec3(0.042, 0.056, 0.095), meadow) * (1.0 - 0.92 * u6.w);
+  vec3 col = (diff + spec + sss + albedo * ambCol) * ao;
+
+  if (hitId == PART_DECK) col = shadeDeckFaceplate(p, col, power);
+
+  // Warm internal vacuum-tube amber glow peeking subtly out of CRT side cooling vents!
+  if (hitId == PART_CRT_BOX && abs(p.x) > 0.67 && p.y > 0.75 && p.y < 1.44 && p.z > -0.45 && p.z < 0.05) {
+    float slotIn = smoothstep(0.70, 0.68, abs(p.x));
+    col += vec3(1.00, 0.52, 0.16) * slotIn * 0.45 * power;
+  }
+
+  if (hitId == PART_CRT_BOX && p.z > 0.18) {
+    float dCrtLed = length(p.xy - vec2(0.56, 0.65));
+    if (dCrtLed < 0.022) {
+      float ledOn = (1.0 - 0.92 * u6.w) * (0.75 + 0.25 * power);
+      col += vec3(0.45, 0.96, 0.68) * exp(-dCrtLed * 120.0) * 2.3 * ledOn;
+    }
+    // Sleek Sony PVM broadcast studio crimson TALLY status bar centered atop the CRT bezel!
+    vec2 qTally = p.xy - vec2(0.0, 1.594);
+    float dTally = max(abs(qTally.x) - 0.030, abs(qTally.y) - 0.0048);
+    if (dTally < 0.014) {
+      float tOn = (1.0 - 0.92 * u6.w) * (0.72 + 0.28 * sin(sec * PI * 1.5));
+      col += vec3(1.00, 0.22, 0.10) * exp(-max(0.0, dTally) * 190.0) * 1.65 * tOn;
+    }
+  }
+
+  // Damp granite grave slab reflections + expanding raindrop ripple rings + scattered fallen ivory petals!
+  if (hitId == PART_STONE && p.y < 0.04 && p.z > 0.05) {
+    float crtRefl = exp(-pow(p.x / 0.60, 2.0)) * exp(-pow((p.z - 0.55) / 0.50, 2.0));
+    float vuRefl  = exp(-pow((p.x - 0.45) / 0.22, 2.0)) * exp(-pow((p.z - 0.44) / 0.28, 2.0));
+    float cdlRefl = exp(-pow(length(p.xz - vec2(-0.92, 0.28)) / 0.42, 2.0));
+    // Dual concentric raindrop ripples shimmering on wet granite slab!
+    float rPud1 = length(p.xz - vec2(0.18, 0.52));
+    float rPud2 = length(p.xz - vec2(-0.34, 0.58));
+    float rip1 = smoothstep(0.024, 0.0, abs(fract(rPud1 * 4.5 - sec * 1.4) - 0.5)) * exp(-rPud1 * 3.5);
+    float rip2 = smoothstep(0.022, 0.0, abs(fract(rPud2 * 5.2 - sec * 1.1 + 0.4) - 0.5)) * exp(-rPud2 * 4.2);
+    col += crtCol * (crtRefl * (0.14 + 0.12 * rms) + (rip1 + rip2) * 0.22) * power;
+    col += vec3(1.00, 0.68, 0.28) * vuRefl * (0.10 + 0.06 * u6.z) * power;
+    col += vec3(1.00, 0.52, 0.16) * cdlRefl * 0.30 * candleF;
+
+    // Delicate fallen ivory & bluebell flower petals resting on the wet dark granite slab!
+    vec2 pGrid = floor(p.xz * 7.5);
+    vec2 pF = fract(p.xz * 7.5) - 0.5;
+    vec2 pRnd = hash22(pGrid + vec2(11.3, 4.7));
+    if (pRnd.x > 0.84 && p.z > 0.36) {
+      vec2 qPet = (pF - (pRnd - 0.5) * 0.52) * rot2(pRnd.y * TAU);
+      float dPet = length(qPet * vec2(1.0, 2.2)) - 0.14;
+      float pMask = smoothstep(0.03, -0.02, dPet) * smoothstep(0.15, 0.65, u5.y + 0.25);
+      vec3 petCol = mix(vec3(0.86, 0.80, 0.68), vec3(0.55, 0.60, 0.90), step(0.65, pRnd.y));
+      col = mix(col, petCol * (0.35 + 0.55 * meadow + 0.30 * cdlRefl), pMask * 0.82);
+    }
+  }
+
+  if (hitId == PART_MEADOW) {
+    float fadeNear = smoothstep(1.2, 2.4, length(p.xz));
+    for (int ml = 0; ml < 2; ++ml) {
+      float sc = (ml == 0) ? 2.8 : 5.2;
+      vec2 mCell = floor(p.xz * sc) + float(ml) * 73.0;
+      vec2 mF = fract(p.xz * sc) - 0.5;
+      vec2 mr = hash22(mCell);
+      float dDot = length(mF - (mr - 0.5) * 0.68);
+      float flw = smoothstep(0.095, 0.020, dDot) * step((ml == 0) ? 0.62 : 0.72, mr.x) * fadeNear;
+      vec3 flwCol = mix(vec3(0.96, 0.88, 0.72), vec3(0.62, 0.68, 1.00), mr.y);
+      col += flwCol * flw * (0.30 + 0.24 * brass) * meadow;
+    }
+  }
+
+  return col;
+}
+
+vec3 acesFilm(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+uint packRgba8(vec3 srgb, uint alphaByte) {
+  uint r = uint(clamp(srgb.r, 0.0, 1.0) * 255.0 + 0.5);
+  uint g = uint(clamp(srgb.g, 0.0, 1.0) * 255.0 + 0.5);
+  uint b = uint(clamp(srgb.b, 0.0, 1.0) * 255.0 + 0.5);
+  return (alphaByte << 24) | (b << 16) | (g << 8) | r;
+}
+
+void main() {
+  uint width = uint(max(u0.x, 1.0));
+  uint height = uint(max(u0.y, 1.0));
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  if (gid.x >= width || gid.y >= height) return;
+
+  uint idx = gid.y * width + gid.x;
+  vec2 res = vec2(float(width), float(height));
+  vec2 uv = vec2(
+    (float(gid.x) + 0.5 - 0.5 * res.x) / res.y,
+    -(float(gid.y) + 0.5 - 0.5 * res.y) / res.y
+  );
+
+  float roll = u7.x;
+  vec2 uvR = (abs(roll) > 0.0001) ? (uv * rot2(roll)) : uv;
+
+  float shock = clamp(u7.y, 0.0, 1.0);
+  float shockRingGlow = 0.0;
+  if (shock > 0.001 && shock < 0.999) {
+    float rS = length(uvR);
+    float ringR = shock * 0.98;
+    float dRing = abs(rS - ringR);
+    float waveEnv = exp(-dRing * 28.0) * (1.0 - shock);
+    uvR -= normalize(uvR + vec2(1e-5)) * waveEnv * 0.052;
+    shockRingGlow = waveEnv * 0.24;
+  }
+
+  float tapeGlitch = clamp(u7.w, 0.0, 1.0);
+  if (tapeGlitch > 0.01) {
+    float gBand = smoothstep(0.78, 0.98, abs(sin(uvR.y * 24.0 + u5.x * 55.0)));
+    uvR.x += gBand * (hash11(floor(uvR.y * 30.0) + u0.z) - 0.5) * 0.032 * tapeGlitch;
+  }
+
+  vec3 camPos = u3.xyz;
+  vec3 target = u4.xyz;
+  float focal = max(u4.w, 0.45);
+  float exposure = max(u3.w, 0.05);
+  float meadow = clamp(u5.w, 0.0, 1.0);
+
+  vec3 camFwd = normalize(target - camPos);
+  vec3 camRight = normalize(cross(camFwd, vec3(0.0, 1.0, 0.0)));
+  vec3 camUp = cross(camRight, camFwd);
+
+  vec3 rd = normalize(camFwd * focal + camRight * uvR.x + camUp * uvR.y);
+
+  float t = 0.0;
+  uint hitId = PART_SKY;
+  const float maxDist = 28.0;
+  for (int i = 0; i < 104; ++i) {
+    vec3 p = camPos + rd * t;
+    vec2 m = mapScene(p);
+    if (m.x < 0.0013 * (1.0 + 0.10 * t)) {
+      hitId = uint(m.y + 0.5);
+      break;
+    }
+    t += m.x * 0.84;
+    if (t > maxDist) {
+      t = maxDist;
+      break;
+    }
+  }
+
+  vec3 col = vec3(0.0);
+  vec3 outNormalWorld = -camFwd;
+  vec3 crtUvPack = vec3(0.0);
+  float linearDepth = t;
+
+  if (hitId == PART_SKY) {
+    col = evalSky(rd);
+    linearDepth = maxDist;
+  } else {
+    vec3 hitPos = camPos + rd * t;
+    vec3 n = calcNormal(hitPos);
+    outNormalWorld = n;
+    if (hitId == PART_CRT_GLS) {
+      col = shadeCrtGlassBase(hitPos, n, rd, crtUvPack);
+    } else {
+      col = shadeSolid(hitPos, n, rd, hitId);
+      float fogRate = mix(0.018, 0.0040, meadow);
+      float fog = 1.0 - exp(-fogRate * t * t);
+      vec3 fogCol = evalSky(vec3(rd.x, max(rd.y, 0.04), rd.z));
+      col = mix(col, fogCol, clamp(fog * 0.56, 0.0, 0.72));
+    }
+  }
+
+  col += evalAtmosphericParticles(camPos, rd, linearDepth);
+
+  if (shockRingGlow > 0.001) {
+    col += mix(vec3(1.0, 0.82, 0.50), vec3(0.58, 0.80, 1.0), clamp(length(uvR) * 1.4, 0.0, 1.0)) * shockRingGlow;
+  }
+  float cFlash = clamp(u9.w, 0.0, 1.0);
+  if (cFlash > 0.001) {
+    col += vec3(1.00, 0.86, 0.62) * exp(-length(uv) * 2.6) * cFlash * 0.45;
+  }
+
+  float leak = clamp(u7.z, 0.0, 1.0);
+  if (leak > 0.005) {
+    float leakEdge = exp(-pow((uv.x - 0.30) * 4.2, 2.0)) * 0.65 + exp(-pow((uv.x + 0.32) * 4.8, 2.0)) * 0.45;
+    vec3 leakCol = mix(vec3(1.0, 0.32, 0.10), vec3(1.0, 0.72, 0.30), smoothstep(-0.35, 0.35, uv.y));
+    col += leakCol * leakEdge * leak * 0.55;
+  }
+
+  float rainAmt = clamp(u15.x, 0.0, 1.0);
+  if (rainAmt > 0.01) {
+    vec2 rUv = uv * vec2(18.0, 4.5) + vec2(uv.y * 1.8, u5.x * 4.8);
+    vec2 rId = floor(rUv);
+    vec2 rF = fract(rUv) - 0.5;
+    float rSeed = hash21(rId);
+    float drop = smoothstep(0.055, 0.010, abs(rF.x - (rSeed - 0.5) * 0.5))
+               * smoothstep(0.45, 0.0, abs(rF.y))
+               * step(0.84, rSeed);
+    col += mix(vec3(0.45, 0.70, 0.80), vec3(0.90, 0.86, 0.78), meadow) * drop * 0.16 * rainAmt;
+  }
+
+  col *= exposure;
+  col *= clamp(u9.y, 0.0, 1.0);
+  vec3 srgb = pow(acesFilm(col), vec3(1.0 / 2.2));
+
+  float vig = clamp(1.0 - dot(uv * vec2(0.82, 0.58), uv * vec2(0.82, 0.58)) * (0.34 + 0.18 * u15.y), 0.52, 1.0);
+  srgb *= vig;
+
+  float grain = (hash21(vec2(gid.xy) + fract(u0.z * 0.6180339) * 512.0) - 0.5) * 0.020;
+  srgb = clamp(srgb + grain, 0.0, 1.0);
+
+  vec3 nCam = normalize(vec3(
+    dot(outNormalWorld, camRight),
+    dot(outNormalWorld, camUp),
+    dot(outNormalWorld, -camFwd)
+  ));
+  uint alphaByte = (hitId == PART_SKY) ? 0u : 255u;
+  diffuseRgba[idx] = packRgba8(srgb, 255u);
+  // For PART_CRT_GLS, export exact curved CRT screen UV + insideMask in normalRgba for the live Fluid ASCII CRT compositor!
+  normalRgba[idx] = (hitId == PART_CRT_GLS) ? packRgba8(crtUvPack, 255u) : packRgba8(nCam * 0.5 + 0.5, alphaByte);
+  depthOut[idx] = linearDepth;
+  partIds[idx] = hitId;
+}

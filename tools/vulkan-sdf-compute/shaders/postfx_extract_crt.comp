@@ -1,0 +1,146 @@
+#version 450
+
+// Sakugra Atelier: Generic Multi-Pass Post-FX — Pass A (CRT UV Composite + 4x Downsample + Highlight Extract + Temporal Trail)
+// Zero-AI deterministic Vulkan 1.4 compute shader (ai_generated_pixels: 0).
+//
+// PostFxUniforms layout (16 floats + uvec4 dims = 80 bytes std140):
+//   p0 = vec4(crtPartId, overlayW, overlayH, dofStrength)
+//   p1 = vec4(dofFocusDepth, halationStrength, anamorphicStrength, chromAbPx)
+//   p2 = vec4(asciiStrength, trailDecay, clearTrail, tapeGlitchAmt)
+//   p3 = vec4(warmth, timeSec, highlightThreshold, dofCocSlope)
+//   dims = uvec4(width, height, dw, dh)
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std140, binding = 0) uniform PostFxParams {
+  vec4 p0;
+  vec4 p1;
+  vec4 p2;
+  vec4 p3;
+  uvec4 dims;
+};
+
+layout(std430, binding = 1) readonly  buffer DiffuseIn   { uint diffuseRgba[]; };
+layout(std430, binding = 2) readonly  buffer NormalIn    { uint normalRgba[]; };
+layout(std430, binding = 3) readonly  buffer PartIn      { uint partIds[]; };
+layout(std430, binding = 4) readonly  buffer OverlayIn   { uint overlayRgba[]; };
+layout(std430, binding = 5) writeonly buffer FullWorkOut { uint mergedRgba[]; };
+layout(std430, binding = 6) writeonly buffer PostAOut    { vec4 quarterRgb[]; };
+layout(std430, binding = 7) writeonly buffer HiSrcOut    { vec4 hiSrc[]; };
+layout(std430, binding = 8)           buffer TrailIO     { vec4 trailBuf[]; };
+
+shared vec3 sTile[8][8];
+shared float sValid[8][8];
+
+vec4 unpackRgba8(uint p) {
+  return vec4(
+    float(p & 0xFFu),
+    float((p >> 8u) & 0xFFu),
+    float((p >> 16u) & 0xFFu),
+    float((p >> 24u) & 0xFFu)
+  ) * (1.0 / 255.0);
+}
+
+uint packRgba8(vec3 rgb, uint alphaByte) {
+  uint r = uint(clamp(rgb.r, 0.0, 1.0) * 255.0 + 0.5);
+  uint g = uint(clamp(rgb.g, 0.0, 1.0) * 255.0 + 0.5);
+  uint b = uint(clamp(rgb.b, 0.0, 1.0) * 255.0 + 0.5);
+  return (alphaByte << 24u) | (b << 16u) | (g << 8u) | r;
+}
+
+void main() {
+  uint width = dims.x;
+  uint height = dims.y;
+  uint dw = dims.z;
+  uint dh = dims.w;
+
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  uint lx = gl_LocalInvocationID.x;
+  uint ly = gl_LocalInvocationID.y;
+
+  bool inBounds = (gid.x < width && gid.y < height);
+  vec3 merged = vec3(0.0);
+
+  if (inBounds) {
+    uint idx = gid.y * width + gid.x;
+    merged = unpackRgba8(diffuseRgba[idx]).rgb;
+
+    float crtPartF = p0.x;
+    uint ovW = uint(max(p0.y, 0.0));
+    uint ovH = uint(max(p0.z, 0.0));
+
+    if (crtPartF >= 0.0 && ovW > 0u && ovH > 0u) {
+      uint crtPart = uint(floor(crtPartF + 0.5));
+      if ((partIds[idx] & 0xFFu) == crtPart) {
+        vec4 nrm = unpackRgba8(normalRgba[idx]);
+        float u01 = nrm.r;
+        float v01 = nrm.g;
+        float inside = nrm.b;
+        if (inside > 0.01) {
+          float glitch = p2.w;
+          if (glitch > 0.01) {
+            float band = sin(v01 * 32.0 + p3.y * 45.0);
+            if (abs(band) > 0.72) {
+              u01 = clamp(u01 + ((band > 0.0) ? 0.045 : -0.045) * glitch, 0.0, 1.0);
+            }
+          }
+          float fx = clamp(u01, 0.0, 1.0) * max(float(ovW) - 1.001, 0.0);
+          float fy = clamp(v01, 0.0, 1.0) * max(float(ovH) - 1.001, 0.0);
+          uint ix0 = uint(floor(fx));
+          uint iy0 = uint(floor(fy));
+          uint ix1 = min(ovW - 1u, ix0 + 1u);
+          uint iy1 = min(ovH - 1u, iy0 + 1u);
+          float tx = fx - float(ix0);
+          float ty = fy - float(iy0);
+
+          vec3 c00 = unpackRgba8(overlayRgba[iy0 * ovW + ix0]).rgb;
+          vec3 c10 = unpackRgba8(overlayRgba[iy0 * ovW + ix1]).rgb;
+          vec3 c01 = unpackRgba8(overlayRgba[iy1 * ovW + ix0]).rgb;
+          vec3 c11 = unpackRgba8(overlayRgba[iy1 * ovW + ix1]).rgb;
+          vec3 crtRgb = mix(mix(c00, c10, tx), mix(c01, c11, tx), ty);
+          merged = min(vec3(1.0), merged + crtRgb * inside);
+        }
+      }
+    }
+
+    mergedRgba[idx] = packRgba8(merged, 255u);
+    sTile[ly][lx] = merged;
+    sValid[ly][lx] = 1.0;
+  } else {
+    sTile[ly][lx] = vec3(0.0);
+    sValid[ly][lx] = 0.0;
+  }
+
+  barrier();
+
+  // Each 8x8 workgroup holds exactly 2x2 quarter-res (4x4 pixel) tiles.
+  if ((lx & 3u) == 0u && (ly & 3u) == 0u) {
+    uint qx = gid.x >> 2u;
+    uint qy = gid.y >> 2u;
+    if (qx < dw && qy < dh) {
+      vec3 sumRgb = vec3(0.0);
+      float sumW = 0.0;
+      for (uint dy = 0u; dy < 4u; ++dy) {
+        for (uint dx = 0u; dx < 4u; ++dx) {
+          sumRgb += sTile[ly + dy][lx + dx];
+          sumW += sValid[ly + dy][lx + dx];
+        }
+      }
+      vec3 avgRgb = sumRgb / max(sumW, 1.0);
+      float luma = dot(avgRgb, vec3(0.299, 0.587, 0.114));
+      float thresh = clamp(p3.z, 0.05, 0.98);
+      float hi = (luma > thresh) ? (luma - thresh) / max(1.0 - thresh, 1e-4) : 0.0;
+      vec3 hiRgb = avgRgb * (hi * hi);
+
+      uint qIdx = qy * dw + qx;
+      float clearFlag = p2.z;
+      float decay = clamp(p2.y, 0.0, 0.99);
+      vec3 prevTrail = (clearFlag > 0.5) ? vec3(0.0) : trailBuf[qIdx].rgb;
+      vec3 nextTrail = max(hiRgb, prevTrail * decay);
+
+      quarterRgb[qIdx] = vec4(avgRgb, 1.0);
+      hiSrc[qIdx] = vec4(hiRgb, luma);
+      trailBuf[qIdx] = vec4(nextTrail, 1.0);
+    }
+  }
+}

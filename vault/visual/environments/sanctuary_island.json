@@ -1,0 +1,28 @@
+{
+  "id": "visual.environments.sanctuary_island",
+  "domain": "visual",
+  "category": "environments",
+  "path": "vault/visual/environments/sanctuary_island.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "env:floating_island"
+  ],
+  "tags": [
+    "ir:audio.ir.small_stone_chamber"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P4 04-autonomous-wildcard-b",
+  "exports": [
+    "p4.buildStatic",
+    "p4.buildRings",
+    "p4.buildShards"
+  ],
+  "module_source": "packages/asset-vault/src/p4/diorama.ts",
+  "summary": "Floating octagonal sanctuary island with dais, armillary, mast and obelisks.",
+  "module_sha256": "8a1c12716247dfbbd370fed534bb4740d4baac6cb1682e39adba531881e0513f"
+}

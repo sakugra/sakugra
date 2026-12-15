@@ -1,0 +1,32 @@
+{
+  "id": "music.wavetables.flagship_banks",
+  "domain": "music",
+  "category": "wavetables",
+  "path": "vault/music/wavetables/flagship_banks.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "wavetable:chrome_glass",
+    "wavetable:acid_morph",
+    "wavetable:vocal_formant",
+    "wavetable:hyper_prism",
+    "wavetable:sub_organ"
+  ],
+  "tags": [
+    "mipmapped",
+    "band_limited",
+    "48k",
+    "16_frames",
+    "11_mips",
+    "radix2_ifft"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Wave M1 Flagship Synth (M1b)",
+  "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableBank.ts",
+  "summary": "Five deterministic 16-frame, 11-octave mipmapped band-limited wavetable banks (chrome_glass, acid_morph, vocal_formant, hyper_prism, sub_organ) resynthesized from closed-form detMath spectra by radix-2 IFFT.",
+  "module_sha256": "43b123ef73a5e6f3bcd83cc380aa528cc40e617d8c5995b96f18272137728d66"
+}

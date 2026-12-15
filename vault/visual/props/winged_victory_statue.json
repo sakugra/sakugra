@@ -1,0 +1,34 @@
+{
+  "id": "visual.props.winged_victory_statue",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/winged_victory_statue.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:winged_statue",
+    "prop:sculpture_mesh",
+    "mesh:winged_victory"
+  ],
+  "tags": [
+    "classical_statue",
+    "feathered_wings",
+    "kit_gbuffer",
+    "obj_export"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P6 Reference + Web Kit Wave (W4)",
+  "exports": [
+    "p6.buildWingedVictoryMeshes",
+    "p6.buildWingedVictoryImportedMesh",
+    "p6.wingedVictoryObjText",
+    "p6.rasterizeWingedVictoryGbuffer"
+  ],
+  "module_source": "packages/asset-vault/src/p6/wingedVictoryStatue.ts",
+  "summary": "Classical winged Victory sculpture with multi-tier feathered wings, wind-fluted chiton drapery, internal ribcage core for two-sided X-ray, and diagonal ceremonial sword.",
+  "module_sha256": "7dd035429ae24818bb1faaacca1686ba1ef63bcf7907f7236cc0923103ad5519"
+}

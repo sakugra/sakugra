@@ -1,0 +1,38 @@
+{
+  "id": "visual.props.bicycle_freehub_cutaway",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/bicycle_freehub_cutaway.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:bicycle_freehub",
+    "prop:ratchet_pawls",
+    "prop:cassette_sprockets",
+    "mesh:bicycle_freehub"
+  ],
+  "tags": [
+    "cutaway",
+    "ratchet_36_tooth",
+    "spring_pawls_x3",
+    "cassette_5_cog",
+    "kit_gbuffer",
+    "zone_spotlight"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+  "exports": [
+    "p6.buildFreehubInternalMeshes",
+    "p6.buildFreehubShellMeshes",
+    "p6.rasterizeFreehubGbuffer",
+    "p6.rotateAboutZ",
+    "p6.evalFreehubKinematics"
+  ],
+  "module_source": "packages/asset-vault/src/p6/bicycleFreehubAssembly.ts",
+  "summary": "Bicycle freehub cutaway at the 60 fps kinematic pose: face-on 36-tooth sawtooth ratchet ring, 3 spring-loaded steel pawls, driver body with pawl pockets, 12 chrome bearing balls, hollow thru-axle with lock ring and a stepped 5-cog cassette, inside a peelable cobalt hub shell; ortho kit G-buffer.",
+  "module_sha256": "010f83b106c218c62edb8130a550d574a7bf7a30b5e37d53ea21f6e8cdcfc3e5"
+}

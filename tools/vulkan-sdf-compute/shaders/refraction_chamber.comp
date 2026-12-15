@@ -1,0 +1,667 @@
+#version 450
+
+// Sakugra Atelier: Refraction Chamber (Zero-AI Deterministic Vulkan Compute Raymarcher)
+// Renders a dark basalt/marble chamber with beat-rippled black reflective water (y = -2.2),
+// concentric caustics, Beer-Lambert volumetric light shafts, 3-channel RGB Snell's-law
+// crystalline dispersion (iorR=1.48, iorG=1.52, iorB=1.57), hyperbolic mirror folding,
+// and Escher portal twist.
+//
+// Semantic partIds:
+//   0 = sky
+//   1 = water
+//   2 = chamber_arch
+//   3 = crystal_prism
+//   4 = inner_core
+//   5 = mirror_monolith
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std140, binding = 0) uniform Params {
+  vec4 u0; // x: width, y: height, z: frame, w: startFrame
+  vec4 u1; // x: fps, y: bpm, z: kick, w: bass
+  vec4 u2; // x: rms, y: foldAmount, z: dispersionStrength, w: portalTwist
+  vec4 u3; // x: cameraYaw, y: cameraPitch, z: cameraZoom, w: exposure
+  vec4 extra[12];
+};
+
+layout(std430, binding = 1) buffer DiffuseOut { uint diffuseRgba[]; };
+layout(std430, binding = 2) buffer NormalOut  { uint normalRgba[]; };
+layout(std430, binding = 3) buffer DepthOut   { float depthOut[]; };
+layout(std430, binding = 4) buffer PartOut    { uint partIds[]; };
+
+const uint PART_SKY      = 0u;
+const uint PART_WATER    = 1u;
+const uint PART_ARCH     = 2u;
+const uint PART_CRYSTAL  = 3u;
+const uint PART_CORE     = 4u;
+const uint PART_MONOLITH = 5u;
+
+const float WATER_Y = -2.2;
+const float PI = 3.14159265359;
+
+// -----------------------------------------------------------------------------
+// Deterministic helpers
+// -----------------------------------------------------------------------------
+
+mat2 rot2(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / max(k, 1e-4), 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float n000 = hash12(i.xy + vec2(0.0, 0.0) + i.z * 17.3);
+  float n100 = hash12(i.xy + vec2(1.0, 0.0) + i.z * 17.3);
+  float n010 = hash12(i.xy + vec2(0.0, 1.0) + i.z * 17.3);
+  float n110 = hash12(i.xy + vec2(1.0, 1.0) + i.z * 17.3);
+  float n001 = hash12(i.xy + vec2(0.0, 0.0) + (i.z + 1.0) * 17.3);
+  float n101 = hash12(i.xy + vec2(1.0, 0.0) + (i.z + 1.0) * 17.3);
+  float n011 = hash12(i.xy + vec2(0.0, 1.0) + (i.z + 1.0) * 17.3);
+  float n111 = hash12(i.xy + vec2(1.0, 1.0) + (i.z + 1.0) * 17.3);
+  float nx00 = mix(n000, n100, u.x);
+  float nx10 = mix(n010, n110, u.x);
+  float nx01 = mix(n001, n101, u.x);
+  float nx11 = mix(n011, n111, u.x);
+  return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
+}
+
+float fbm3(vec3 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; ++i) {
+    v += a * noise3(p);
+    p = p * 2.07 + vec3(3.1, 7.4, 5.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+float sdOctahedron(vec3 p, float s) {
+  p = abs(p);
+  float m = p.x + p.y + p.z - s;
+  vec3 q;
+  if (3.0 * p.x < m) q = p.xyz;
+  else if (3.0 * p.y < m) q = p.yzx;
+  else if (3.0 * p.z < m) q = p.zxy;
+  else return m * 0.57735027;
+  float k = clamp(0.5 * (q.z - q.y + s), 0.0, s);
+  return length(vec3(q.x, q.y - s + k, q.z - k));
+}
+
+float sdTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
+
+float sdCylinderY(vec3 p, float r, float h) {
+  vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+
+// -----------------------------------------------------------------------------
+// Scene Timing & SDFs
+// -----------------------------------------------------------------------------
+
+float getTimeSec() {
+  return (u0.z - u0.w) / max(u1.x, 1.0);
+}
+
+float getBeatPhase() {
+  return getTimeSec() * (max(u1.y, 1.0) / 60.0);
+}
+
+vec3 crystalCenter() {
+  float bp = getBeatPhase();
+  float lift = 0.09 * sin(bp * PI) + 0.06 * clamp(u1.z, 0.0, 2.0);
+  return vec3(0.0, 0.25 + lift, 0.0);
+}
+
+vec3 transformCrystal(vec3 p) {
+  float t = getTimeSec();
+  float twist = u2.w;
+  vec3 q = p - crystalCenter();
+  q.xz *= rot2(t * 0.55 + twist * 0.35);
+  q.xy *= rot2(0.28 + 0.18 * sin(t * 0.7) + twist * 0.15);
+  return q;
+}
+
+float sdCrystalPrism(vec3 p) {
+  vec3 q = transformCrystal(p);
+  float oct = sdOctahedron(q, 1.18) - 0.03;
+  // Carve diamond aperture windows so inner_core peeks through and refracts
+  float aperture = length(q.xy) - 0.36;
+  oct = max(oct, -min(aperture, length(q.zy) - 0.36));
+  vec3 qt = q;
+  qt.yz *= rot2(0.58);
+  float ring = sdTorus(qt, vec2(1.06, 0.13));
+  float ring2 = sdTorus(vec3(q.y, q.z, q.x), vec2(0.92, 0.07));
+  float prism = smin(oct, ring, 0.06);
+  prism = min(prism, ring2);
+
+  // Subtle hyperbolic facet fold on outer prism when foldAmount is active
+  float fold = clamp(u2.y, 0.0, 2.0);
+  if (fold > 0.001) {
+    vec3 f = abs(q) - vec3(0.45 * fold);
+    float facet = sdOctahedron(f, 0.88) - 0.02;
+    prism = mix(prism, min(prism, facet), clamp(fold * 0.35, 0.0, 0.6));
+  }
+  return prism;
+}
+
+float sdInnerCore(vec3 p) {
+  vec3 q = transformCrystal(p);
+  q.xz *= rot2(-getTimeSec() * 1.1);
+  float pulse = 1.0 + 0.14 * clamp(u1.z, 0.0, 2.0) + 0.08 * clamp(u2.x, 0.0, 1.5);
+  float oct = sdOctahedron(q, 0.42 * pulse) - 0.015;
+  float orb = length(q) - 0.27 * pulse;
+  return mix(oct, orb, 0.35);
+}
+
+// Non-Euclidean hyperbolic folded mirror monoliths flanking the crystal inside 9:16 & 16:9 frustums
+float sdMirrorMonolith(vec3 p) {
+  float fold = clamp(u2.y, 0.0, 2.5);
+  float twist = u2.w;
+  vec3 q = p;
+  // Escher twist around Y
+  q.xz *= rot2(twist * 0.14 * (q.y + 2.2));
+  // Mirror across X to place twin monoliths at +-1.25, Z = -2.35
+  q.x = abs(q.x) - 1.25;
+  q.z += 2.35;
+  q.y -= 0.05;
+  q.xz *= rot2(0.28);
+
+  // Iterated hyperbolic / kaleidoscopic reflection folding
+  float scale = 1.0;
+  vec3 f = q;
+  float foldWeight = clamp(fold, 0.0, 1.5);
+  for (int i = 0; i < 3; ++i) {
+    f.xz = abs(f.xz);
+    if (f.x < f.z) f.xz = f.zx;
+    f.xy *= rot2(0.18 * foldWeight);
+    f -= vec3(0.18 * foldWeight, 0.12 * foldWeight, 0.09 * foldWeight);
+    f *= 1.18;
+    scale *= 1.18;
+  }
+  float foldedBlade = sdBox(f, vec3(0.42, 2.25, 0.28)) / scale;
+  float basePillar = sdBox(q, vec3(0.32, 2.05, 0.22)) - 0.03;
+  return mix(basePillar, min(basePillar, foldedBlade), clamp(foldWeight, 0.0, 1.0));
+}
+
+// Dark basalt & marble architectural chamber with vaulted ribs and oculus slit
+float sdChamberArch(vec3 p) {
+  float twist = u2.w;
+  vec3 q = p;
+  q.xz *= rot2(twist * 0.06 * clamp(q.y + 2.2, 0.0, 8.0));
+
+  // Cylindrical outer chamber shell (hollow interior radius 7.6)
+  float outerR = length(q.xz);
+  float wall = 7.6 - outerR;
+  // Vaulted ceiling dome with central oculus slit for volumetric light shafts
+  float dome = 5.6 - q.y - 0.065 * dot(q.xz, q.xz);
+  float oculus = max(abs(q.x) - 0.95, abs(q.z + 0.35) - 1.35);
+  dome = max(dome, -oculus);
+  float shell = min(wall, dome);
+
+  // Repeating radial basalt arches & fluted columns (8-fold, offset by 22.5 deg so +/-Z view corridor is open)
+  float ang = atan(q.z, q.x);
+  float sector = PI / 4.0;
+  float aMod = mod(ang, sector) - 0.5 * sector;
+  vec3 qr = vec3(outerR * cos(aMod), q.y, outerR * sin(aMod));
+
+  float col = sdCylinderY(qr - vec3(6.25, 0.6, 0.0), 0.44, 3.4) - 0.02;
+  // Fluting grooves on columns
+  col += 0.022 * sin(atan(qr.z, qr.x - 6.25) * 10.0);
+
+  // Arch rib curving overhead from column toward oculus
+  vec3 ribP = qr - vec3(3.4, 2.55, 0.0);
+  ribP.xy *= rot2(-0.55);
+  float rib = sdBox(ribP, vec3(3.0, 0.26, 0.28)) - 0.04;
+
+  // Basalt perimeter curb / stepped dais around water basin
+  float basinCurb = max(abs(outerR - 5.95) - 0.55, abs(q.y + 2.02) - 0.22);
+
+  return min(min(col, rib), min(shell, basinCurb));
+}
+
+// Returns vec2(dist, partId)
+vec2 mapScene(vec3 p, bool includeCrystal, bool includeWater) {
+  vec2 best = vec2(1e5, float(PART_SKY));
+
+  float dArch = sdChamberArch(p);
+  if (dArch < best.x) best = vec2(dArch, float(PART_ARCH));
+
+  float dMono = sdMirrorMonolith(p);
+  if (dMono < best.x) best = vec2(dMono, float(PART_MONOLITH));
+
+  float dCore = sdInnerCore(p);
+  if (dCore < best.x) best = vec2(dCore, float(PART_CORE));
+
+  if (includeCrystal) {
+    float dCrys = sdCrystalPrism(p);
+    if (dCrys < best.x) best = vec2(dCrys, float(PART_CRYSTAL));
+  }
+
+  if (includeWater) {
+    float dWater = p.y - WATER_Y;
+    if (dWater < best.x) best = vec2(dWater, float(PART_WATER));
+  }
+
+  return best;
+}
+
+vec3 calcNormal(vec3 p, uint partId) {
+  const float e = 0.0022;
+  vec2 k = vec2(1.0, -1.0);
+  if (partId == PART_CRYSTAL) {
+    return normalize(
+      k.xyy * sdCrystalPrism(p + k.xyy * e) +
+      k.yyx * sdCrystalPrism(p + k.yyx * e) +
+      k.yxy * sdCrystalPrism(p + k.yxy * e) +
+      k.xxx * sdCrystalPrism(p + k.xxx * e)
+    );
+  }
+  if (partId == PART_CORE) {
+    return normalize(
+      k.xyy * sdInnerCore(p + k.xyy * e) +
+      k.yyx * sdInnerCore(p + k.yyx * e) +
+      k.yxy * sdInnerCore(p + k.yxy * e) +
+      k.xxx * sdInnerCore(p + k.xxx * e)
+    );
+  }
+  if (partId == PART_MONOLITH) {
+    return normalize(
+      k.xyy * sdMirrorMonolith(p + k.xyy * e) +
+      k.yyx * sdMirrorMonolith(p + k.yyx * e) +
+      k.yxy * sdMirrorMonolith(p + k.yxy * e) +
+      k.xxx * sdMirrorMonolith(p + k.xxx * e)
+    );
+  }
+  return normalize(
+    k.xyy * sdChamberArch(p + k.xyy * e) +
+    k.yyx * sdChamberArch(p + k.yyx * e) +
+    k.yxy * sdChamberArch(p + k.yxy * e) +
+    k.xxx * sdChamberArch(p + k.xxx * e)
+  );
+}
+
+// Beat-rippled water surface normal at y = WATER_Y
+vec3 calcWaterNormal(vec3 p) {
+  float bp = getBeatPhase();
+  float kick = clamp(u1.z, 0.0, 2.0);
+  float bass = clamp(u1.w, 0.0, 2.0);
+  float r = length(p.xz);
+  float rippleAmp = 0.022 + 0.028 * kick + 0.018 * bass;
+  // Concentric ripples radiating from under the crystal prism
+  float w1 = sin(r * 9.5 - bp * 4.5);
+  float w2 = sin(r * 17.0 - bp * 7.0 + 1.1) * 0.45;
+  float crossWave = sin(p.x * 5.2 + bp * 2.2) * cos(p.z * 5.4 - bp * 1.9) * 0.28;
+  float dr = rippleAmp * (w1 * 9.5 + w2 * 17.0) * exp(-r * 0.22);
+  vec2 dir = (r > 1e-4) ? (p.xz / r) : vec2(0.0);
+  float dx = dir.x * dr + rippleAmp * 1.6 * cos(p.x * 5.2 + bp * 2.2) * cos(p.z * 5.4 - bp * 1.9);
+  float dz = dir.y * dr - rippleAmp * 1.6 * sin(p.x * 5.2 + bp * 2.2) * sin(p.z * 5.4 - bp * 1.9);
+  return normalize(vec3(-dx, 1.0, -dz));
+}
+
+// -----------------------------------------------------------------------------
+// Lighting, Caustics & Shading
+// -----------------------------------------------------------------------------
+
+float calcShadow(vec3 ro, vec3 rd, float maxT) {
+  float res = 1.0;
+  float t = 0.08;
+  for (int i = 0; i < 24; ++i) {
+    float h = sdChamberArch(ro + rd * t);
+    h = min(h, sdMirrorMonolith(ro + rd * t));
+    if (h < 0.002) return 0.0;
+    res = min(res, 10.0 * h / t);
+    t += clamp(h, 0.05, 0.45);
+    if (t > maxT) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+
+float calcAO(vec3 p, vec3 n) {
+  float occ = 0.0;
+  float sca = 1.0;
+  for (int i = 0; i < 4; ++i) {
+    float h = 0.08 + 0.16 * float(i);
+    float d = min(sdChamberArch(p + h * n), sdMirrorMonolith(p + h * n));
+    occ += (h - d) * sca;
+    sca *= 0.65;
+  }
+  return clamp(1.0 - 1.2 * occ, 0.15, 1.0);
+}
+
+vec3 evalSky(vec3 rd) {
+  float up = clamp(rd.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 sky = mix(vec3(0.02, 0.024, 0.036), vec3(0.11, 0.16, 0.25), pow(up, 1.6));
+  // Cathedral oculus zenith glow
+  vec3 lightDir = normalize(vec3(0.06, 0.96, -0.18));
+  float sun = pow(max(dot(rd, lightDir), 0.0), 42.0);
+  sky += vec3(1.4, 1.32, 1.18) * sun;
+  return sky;
+}
+
+vec3 evalCoreGlow() {
+  float kick = clamp(u1.z, 0.0, 2.0);
+  float rms = clamp(u2.x, 0.0, 1.5);
+  return mix(vec3(0.65, 0.88, 1.15), vec3(1.45, 0.82, 0.42), 0.35 + 0.4 * kick) * (1.2 + 1.4 * rms);
+}
+
+// Chromatic concentric water caustics focused beneath the prism
+vec3 evalWaterCaustics(vec3 p) {
+  float r = length(p.xz);
+  float bp = getBeatPhase();
+  float disp = clamp(u2.z, 0.0, 2.5);
+  float bass = clamp(u1.w, 0.0, 2.0);
+  float cShift = 0.16 * disp;
+  float cR = pow(0.5 + 0.5 * cos((r - cShift) * 7.2 - bp * 3.5), 7.0);
+  float cG = pow(0.5 + 0.5 * cos(r * 7.2 - bp * 3.5), 7.0);
+  float cB = pow(0.5 + 0.5 * cos((r + cShift) * 7.2 - bp * 3.5), 7.0);
+  float falloff = exp(-r * 0.38) * (0.45 + 0.65 * bass);
+  return vec3(cR, cG, cB) * falloff * 0.55;
+}
+
+vec3 shadeSolidSurface(vec3 p, vec3 n, vec3 rd, uint partId) {
+  vec3 lightPos = vec3(0.25, 5.8, -0.5);
+  vec3 lDir = normalize(lightPos - p);
+  float lDist = length(lightPos - p);
+  float sh = calcShadow(p + n * 0.015, lDir, lDist);
+  float ao = calcAO(p, n);
+
+  vec3 corePos = crystalCenter();
+  vec3 cDir = normalize(corePos - p);
+  float cDist = length(corePos - p);
+  float coreAtten = 1.0 / (1.0 + 0.25 * cDist * cDist);
+
+  if (partId == PART_CORE) {
+    float fres = pow(1.0 - max(dot(-rd, n), 0.0), 2.5);
+    return evalCoreGlow() * (1.1 + 1.6 * fres);
+  }
+
+  if (partId == PART_ARCH) {
+    // Dark basalt & marble veining
+    float vein = fbm3(p * 1.45 + vec3(0.0, 0.4 * sin(p.x * 0.8), 0.0));
+    float streak = smoothstep(0.46, 0.62, vein);
+    vec3 basalt = mix(vec3(0.032, 0.035, 0.042), vec3(0.11, 0.118, 0.135), streak);
+    float diff = max(dot(n, lDir), 0.0) * sh;
+    vec3 h = normalize(lDir - rd);
+    float spec = pow(max(dot(n, h), 0.0), 48.0) * sh * 0.45;
+    float coreDiff = max(dot(n, cDir), 0.0) * coreAtten;
+    vec3 col = basalt * (0.14 * ao + 1.35 * diff) + vec3(0.72, 0.78, 0.88) * spec;
+    col += evalCoreGlow() * coreDiff * 0.38;
+    // Wet sheen near water line
+    float wet = smoothstep(-1.4, -2.2, p.y);
+    col = mix(col, col * 0.65 + evalWaterCaustics(p) * 0.22, wet);
+    return col;
+  }
+
+  if (partId == PART_MONOLITH) {
+    // Obsidian-chrome mirror monolith base shading (reflection added by caller)
+    float diff = max(dot(n, lDir), 0.0) * sh;
+    float coreDiff = max(dot(n, cDir), 0.0) * coreAtten;
+    vec3 h = normalize(lDir - rd);
+    float spec = pow(max(dot(n, h), 0.0), 96.0) * sh;
+    return vec3(0.025, 0.028, 0.035) * ao + vec3(0.18, 0.22, 0.28) * diff +
+           vec3(0.85, 0.9, 1.0) * spec * 0.6 + evalCoreGlow() * coreDiff * 0.25;
+  }
+
+  return vec3(0.04);
+}
+
+// Secondary non-recursive trace for reflections, monoliths, and refracted exit rays
+vec3 traceSimple(vec3 ro, vec3 rd, bool allowCrystal) {
+  float t = 0.04;
+  uint hitId = PART_SKY;
+  for (int i = 0; i < 48; ++i) {
+    vec2 m = mapScene(ro + rd * t, allowCrystal, true);
+    if (m.x < 0.004) {
+      hitId = uint(m.y + 0.5);
+      break;
+    }
+    t += m.x * 0.9;
+    if (t > 26.0) break;
+  }
+  if (hitId == PART_SKY) return evalSky(rd);
+  vec3 p = ro + rd * t;
+  if (hitId == PART_WATER) {
+    return vec3(0.015, 0.02, 0.028) + evalWaterCaustics(p) * 0.7;
+  }
+  if (hitId == PART_CRYSTAL) {
+    vec3 n = calcNormal(p, PART_CRYSTAL);
+    float fres = pow(1.0 - max(dot(-rd, n), 0.0), 4.0);
+    return mix(evalCoreGlow() * 0.55, vec3(0.9, 0.95, 1.0), fres);
+  }
+  vec3 n = calcNormal(p, hitId);
+  return shadeSolidSurface(p, n, rd, hitId);
+}
+
+// Trace one chromatic channel (ior) through the crystal prism with 2-surface Snell refraction
+float traceCrystalChannel(vec3 hitPos, vec3 nEntry, vec3 rd, float ior, int chIdx) {
+  vec3 dIn = refract(rd, nEntry, 1.0 / ior);
+  if (dot(dIn, dIn) < 1e-4) dIn = reflect(rd, nEntry);
+  dIn = normalize(dIn);
+
+  vec3 p = hitPos + dIn * 0.04;
+  float insideDist = 0.04;
+  bool hitCore = false;
+  for (int i = 0; i < 28; ++i) {
+    float dc = sdInnerCore(p);
+    if (dc < 0.005) {
+      hitCore = true;
+      break;
+    }
+    float ds = -sdCrystalPrism(p);
+    if (ds < 0.004) break;
+    float stepD = clamp(min(dc, ds), 0.015, 0.25);
+    p += dIn * stepD;
+    insideDist += stepD;
+    if (insideDist > 3.5) break;
+  }
+
+  vec3 sampleCol;
+  if (hitCore) {
+    sampleCol = evalCoreGlow() * 1.45;
+  } else {
+    vec3 nExit = calcNormal(p, PART_CRYSTAL);
+    vec3 dOut = refract(dIn, -nExit, ior);
+    if (dot(dOut, dOut) < 1e-4) dOut = reflect(dIn, -nExit);
+    dOut = normalize(dOut);
+    sampleCol = traceSimple(p + dOut * 0.03, dOut, false);
+  }
+
+  // Beer-Lambert subtle chromatic crystal absorption
+  vec3 absorb = exp(-insideDist * vec3(0.14, 0.07, 0.045));
+  return sampleCol[chIdx] * absorb[chIdx];
+}
+
+// Volumetric Beer-Lambert cathedral light shafts from the overhead oculus
+vec3 evalVolumetricShafts(vec3 ro, vec3 rd, float maxDist) {
+  float steps = 16.0;
+  float marchLen = min(maxDist, 18.0);
+  float dt = marchLen / steps;
+  vec3 accum = vec3(0.0);
+  float trans = 1.0;
+  float rms = clamp(u2.x, 0.0, 1.5);
+  float beamBoost = 1.0 + 0.5 * rms;
+  vec3 beamOrigin = vec3(0.0, 5.8, -0.4);
+
+  for (int i = 0; i < 16; ++i) {
+    float t = (float(i) + 0.5) * dt;
+    vec3 p = ro + rd * t;
+    if (p.y < WATER_Y) break;
+
+    // Cone / oculus slit falloff
+    float radial = length(p.xz - vec2(0.0, -0.25) * (1.0 - (p.y + 2.2) / 8.0));
+    float beamMask = smoothstep(2.45, 0.35, radial) * smoothstep(-2.2, 4.5, p.y);
+    if (beamMask > 0.005) {
+      vec3 toLight = normalize(beamOrigin - p);
+      float occ = clamp(sdChamberArch(p + toLight * 0.9) * 1.8, 0.0, 1.0);
+      float density = 0.042 * beamMask * occ;
+      // Subtle prismatic tint near the crystal height
+      float nearCrystal = exp(-length(p - crystalCenter()) * 0.65);
+      vec3 shaftTint = mix(vec3(0.32, 0.48, 0.78), vec3(0.95, 0.72, 0.56), nearCrystal * 0.55);
+      accum += trans * shaftTint * density * beamBoost * dt * 0.52;
+      trans *= exp(-density * dt * 0.9);
+    }
+  }
+  return accum;
+}
+
+vec3 acesFilmic(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+uint packRgba8(vec3 srgb, uint alphaByte) {
+  uint r = uint(clamp(srgb.r, 0.0, 1.0) * 255.0 + 0.5);
+  uint g = uint(clamp(srgb.g, 0.0, 1.0) * 255.0 + 0.5);
+  uint b = uint(clamp(srgb.b, 0.0, 1.0) * 255.0 + 0.5);
+  return (alphaByte << 24) | (b << 16) | (g << 8) | r;
+}
+
+void main() {
+  uint width = uint(max(u0.x, 1.0));
+  uint height = uint(max(u0.y, 1.0));
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  if (gid.x >= width || gid.y >= height) return;
+
+  uint idx = gid.y * width + gid.x;
+  vec2 res = vec2(float(width), float(height));
+  // Image Y=0 is top; flip Y so +Y world points up.
+  vec2 uv = vec2(
+    (float(gid.x) + 0.5 - 0.5 * res.x) / res.y,
+    -(float(gid.y) + 0.5 - 0.5 * res.y) / res.y
+  );
+
+  // Camera basis from uniforms
+  float yaw = u3.x;
+  float pitch = clamp(u3.y, -1.1, 1.1);
+  float zoom = max(u3.z, 0.25);
+  float exposure = max(u3.w, 0.05);
+
+  vec3 target = vec3(0.0, 0.05, 0.0);
+  float camDist = 4.5 / zoom;
+  vec3 camPos = target + vec3(
+    camDist * cos(pitch) * sin(yaw),
+    camDist * sin(pitch),
+    camDist * cos(pitch) * cos(yaw)
+  );
+  vec3 camFwd = normalize(target - camPos);
+  vec3 camRight = normalize(cross(camFwd, vec3(0.0, 1.0, 0.0)));
+  vec3 camUp = cross(camRight, camFwd);
+
+  const float focal = 1.45;
+  vec3 rd = normalize(camFwd * focal + camRight * uv.x + camUp * uv.y);
+
+  // Primary raymarch
+  float t = 0.0;
+  uint hitId = PART_SKY;
+  const float maxDist = 36.0;
+  for (int i = 0; i < 96; ++i) {
+    vec2 m = mapScene(camPos + rd * t, true, true);
+    if (m.x < 0.002) {
+      hitId = uint(m.y + 0.5);
+      break;
+    }
+    t += m.x * 0.88;
+    if (t > maxDist) {
+      t = maxDist;
+      break;
+    }
+  }
+
+  vec3 outColor = vec3(0.0);
+  vec3 outNormalWorld = -camFwd;
+  float linearDepth = t;
+
+  if (hitId == PART_SKY) {
+    outColor = evalSky(rd);
+    linearDepth = 100.0;
+  } else {
+    vec3 hitPos = camPos + rd * t;
+    if (hitId == PART_WATER) {
+      vec3 nw = calcWaterNormal(hitPos);
+      outNormalWorld = nw;
+      vec3 reflDir = reflect(rd, nw);
+      float fres = mix(0.04, 0.96, pow(1.0 - max(dot(-rd, nw), 0.0), 5.0));
+      vec3 reflCol = traceSimple(hitPos + vec3(0.0, 0.03, 0.0), reflDir, true);
+      vec3 deepWater = vec3(0.012, 0.015, 0.022) + evalWaterCaustics(hitPos);
+      outColor = mix(deepWater, reflCol, fres);
+    } else if (hitId == PART_CRYSTAL) {
+      vec3 nc = calcNormal(hitPos, PART_CRYSTAL);
+      outNormalWorld = nc;
+      float disp = clamp(u2.z, 0.0, 2.5);
+      float iorR = mix(1.52, 1.48, disp);
+      float iorG = 1.52;
+      float iorB = mix(1.52, 1.57, disp);
+
+      float rCh = traceCrystalChannel(hitPos, nc, rd, iorR, 0);
+      float gCh = traceCrystalChannel(hitPos, nc, rd, iorG, 1);
+      float bCh = traceCrystalChannel(hitPos, nc, rd, iorB, 2);
+      vec3 refracted = vec3(rCh, gCh, bCh);
+
+      vec3 reflDir = reflect(rd, nc);
+      vec3 reflected = traceSimple(hitPos + nc * 0.03, reflDir, false);
+      float fres = mix(0.05, 0.95, pow(1.0 - max(dot(-rd, nc), 0.0), 4.2));
+      outColor = mix(refracted, reflected, fres) + vec3(0.06, 0.09, 0.14) * fres;
+    } else if (hitId == PART_MONOLITH) {
+      vec3 nm = calcNormal(hitPos, PART_MONOLITH);
+      outNormalWorld = nm;
+      vec3 baseCol = shadeSolidSurface(hitPos, nm, rd, PART_MONOLITH);
+      vec3 reflDir = reflect(rd, nm);
+      vec3 reflCol = traceSimple(hitPos + nm * 0.03, reflDir, true);
+      float fres = mix(0.28, 0.94, pow(1.0 - max(dot(-rd, nm), 0.0), 3.5));
+      outColor = baseCol + reflCol * fres * 0.72;
+    } else {
+      vec3 ns = calcNormal(hitPos, hitId);
+      outNormalWorld = ns;
+      outColor = shadeSolidSurface(hitPos, ns, rd, hitId);
+    }
+  }
+
+  // Beer-Lambert volumetric light shafts + deep nocturnal obsidian atmospheric haze
+  outColor += evalVolumetricShafts(camPos, rd, min(t, 22.0));
+  float fog = 1.0 - exp(-0.011 * min(t, 28.0));
+  outColor = mix(outColor, vec3(0.008, 0.012, 0.022), fog * 0.55);
+
+  // ACES Filmic tone mapping + sRGB curve
+  vec3 mapped = acesFilmic(outColor * exposure);
+  vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+
+  // Godot-convention camera-space normal: R = +X right, G = +Y up, B = toward viewer (-camFwd)
+  vec3 nCam = normalize(vec3(
+    dot(outNormalWorld, camRight),
+    dot(outNormalWorld, camUp),
+    dot(outNormalWorld, -camFwd)
+  ));
+
+  uint alphaByte = (hitId == PART_SKY) ? 0u : 255u;
+  diffuseRgba[idx] = packRgba8(srgb, alphaByte);
+  normalRgba[idx] = packRgba8(nCam * 0.5 + 0.5, alphaByte);
+  depthOut[idx] = linearDepth;
+  partIds[idx] = hitId;
+}

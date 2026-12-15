@@ -1,0 +1,29 @@
+{
+  "id": "visual.props.mirror_bust",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/mirror_bust.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:mirror_bust",
+    "prop:bust",
+    "vfx:mask_shatter"
+  ],
+  "tags": [
+    "852_tri_face",
+    "voronoi_shards"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P1 01-nobody-knows-you-reel",
+  "exports": [
+    "p1.bustMeshes"
+  ],
+  "module_source": "packages/asset-vault/src/p1/bust.ts",
+  "summary": "Monumental sculpted bust (852-tri face mask on ovoid head, lofted chest) with 46 rigid Voronoi mask shards and plinth.",
+  "module_sha256": "7df235f0dd2ac3ad8544decc3be5f58f75f9bbd1275a62f72a7b6526194e6d82"
+}

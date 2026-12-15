@@ -1,0 +1,28 @@
+{
+  "id": "visual.architecture.stepped_plinth",
+  "domain": "visual",
+  "category": "architecture",
+  "path": "vault/visual/architecture/stepped_plinth.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "arch:stepped_plinth",
+    "arch:dais"
+  ],
+  "tags": [
+    "octagonal"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P4 04-autonomous-wildcard-b",
+  "exports": [
+    "p4.buildStatic",
+    "p4.groundAt"
+  ],
+  "module_source": "packages/asset-vault/src/p4/diorama.ts",
+  "summary": "Stepped octagonal dais and pedestal with walkable height query.",
+  "module_sha256": "8a1c12716247dfbbd370fed534bb4740d4baac6cb1682e39adba531881e0513f"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@sakugra/gate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./gates": "./src/gates.ts",
+    "./acousticSight": "./src/acousticSight.ts",
+    "./musicGate": "./src/musicGate.ts",
+    "./stripcheck": "./src/stripcheck.ts",
+    "./run": "./src/run.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@sakugra/cloth-sim": "workspace:*",
+    "@sakugra/contracts": "workspace:*",
+    "@sakugra/mocap-bridge": "workspace:*",
+    "@sakugra/pixel-renderer": "workspace:*",
+    "@sakugra/rig-core": "workspace:*",
+    "@sakugra/studio-app": "workspace:*"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "license": "GPL-3.0-or-later"
+}

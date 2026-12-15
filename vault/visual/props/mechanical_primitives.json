@@ -1,0 +1,40 @@
+{
+  "id": "visual.props.mechanical_primitives",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/mechanical_primitives.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:spur_gear",
+    "prop:planetary_gearset",
+    "prop:helical_spring",
+    "prop:dc_motor_core",
+    "prop:chuck_jaws"
+  ],
+  "tags": [
+    "involute_gears",
+    "planetary",
+    "helical_spring",
+    "flat_shaded",
+    "detmath"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+  "exports": [
+    "p6.buildSpurGearMesh",
+    "p6.buildInternalRingGearMesh",
+    "p6.buildHelicalSpringMesh",
+    "p6.buildMotorCoreMeshes",
+    "p6.buildChuckJawsMeshes",
+    "p6.buildPowerSystemMeshes",
+    "p6.buildDrillHousingClamshellMesh"
+  ],
+  "module_source": "packages/asset-vault/src/p6/mechanicalPrimitives.ts",
+  "summary": "Reusable deterministic mechanical primitives: involute-approximation spur and internal ring gears, helical compression spring, brushed DC motor core, 3-jaw chuck with fluted bit, 18650 power system and cutaway clamshell.",
+  "module_sha256": "535fd2a0afc6cc93730287f345c1b2f05f8b20987bd853ca8d3a136f5843e286"
+}

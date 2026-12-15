@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Download Sakugra — Linux, Windows &amp; macOS</title>
+<meta name="description" content="Download Sakugra Atelier (GPLv3) for Linux, Windows or macOS. One folder, Node.js 22 and nothing else. Unpack, launch, connect your agent.">
+<meta name="theme-color" content="#F7F3EA">
+<link rel="icon" type="image/png" href="./assets/brand/f03-seal-64.png">
+<link rel="stylesheet" href="./styles.css?v=19">
+<script src="./support.js?v=19" defer></script>
+</head>
+<body class="dl-page">
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="./index.html" aria-label="Sakugra home"><img class="brand-mark" src="./assets/brand/f03-seal-64.png" alt="" width="32" height="32"><span class="brand-word" aria-hidden="true">Sakugra</span></a>
+    <a class="btn btn-line nav-cta" href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a>
+  </div>
+</header>
+
+<main class="dl wrap" id="top">
+  <p class="eyebrow">Download &amp; setup</p>
+  <h1>Sakugra Atelier, on your machine</h1>
+  <p class="lead">One folder, no installer wizard, no account. You need Node.js 22 or newer (free from nodejs.org) and nothing else: no pnpm, git or build tools.</p>
+
+  <section class="dl-compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">Free and open source, all 33 cartridges</h2>
+    <div class="dl-grid">
+      <article class="dl-card">
+        <h3>GPLv3 · desktop Studio</h3>
+        <p>All 33 cartridges, 7 deterministic sonic cartridges (incl. S-rave synth), the desktop Studio, unified FilmDoc alchemy workbench, cloth, mocap, foley, 3D .glb/.obj mesh &amp; rig import and the Zero-AI Vault. You own 100% of what you render. Source: <a href="https://github.com/sakugra/sakugra" rel="noopener">github.com/sakugra/sakugra</a>.</p>
+        <p>Plug it into your agent with one line:</p>
+        <pre class="code dl-cmd">npx -y @sakugra/mcp</pre>
+        <p class="fine">Like it? <a href="https://www.patreon.com/Sakugra" rel="noopener" data-support-link>Support on Patreon</a> (optional).</p>
+      </article>
+      <article class="dl-card" id="blender">
+        <h3>Blender 5.3 Live Co-Work add-on</h3>
+        <p>From the unpacked folder, install and enable the add-on so Sakugra sits beside Blender 5.3 while you work:</p>
+        <pre class="code dl-cmd">node sakugra-studio.mjs install-blender-addon</pre>
+      </article>
+    </div>
+  </section>
+
+  <p class="dl-os" data-os-label>Pick your system below.</p>
+  <div class="dl-grid" data-downloads data-base="/downloads/">
+    <article class="dl-card" data-os="linux">
+      <h2>Linux</h2>
+      <p>x64 · .tar.gz · launcher, app-menu entry and plugin installer</p>
+      <a class="btn btn-line" data-dl="linux" href="https://github.com/sakugra/sakugra/releases/latest/download/sakugra-studio-linux-x64.tar.gz" rel="noopener">Linux x64 .tar.gz</a>
+      <p class="fine">SHA-256 <span class="code dl-sum" data-sum="sakugra-studio-linux-x64.tar.gz">see SHA256SUMS.txt</span></p>
+    </article>
+    <article class="dl-card" data-os="win32">
+      <h2>Windows</h2>
+      <p>x64 · .zip that Explorer opens with a double-click · .bat and PowerShell launchers</p>
+      <a class="btn btn-line" data-dl="win32" href="https://github.com/sakugra/sakugra/releases/latest/download/sakugra-studio-win32-x64.zip" rel="noopener">Windows x64 .zip</a>
+      <p class="fine">SHA-256 <span class="code dl-sum" data-sum="sakugra-studio-win32-x64.zip">see SHA256SUMS.txt</span></p>
+    </article>
+    <article class="dl-card" data-os="darwin">
+      <h2>macOS</h2>
+      <p>Apple silicon and Intel · .tar.gz · double-click launcher and app builder</p>
+      <a class="btn btn-line" data-dl="darwin" href="https://github.com/sakugra/sakugra/releases/latest/download/sakugra-studio-darwin-universal.tar.gz" rel="noopener">macOS Universal .tar.gz</a>
+      <p class="fine">SHA-256 <span class="code dl-sum" data-sum="sakugra-studio-darwin-universal.tar.gz">see SHA256SUMS.txt</span></p>
+    </article>
+  </div>
+  <p class="fine dl-verify">Check a download: <code>sha256sum -c SHA256SUMS.txt</code> on Linux, <code>shasum -a 256 -c SHA256SUMS.txt</code> on macOS, <code>Get-FileHash &lt;file&gt;</code> on Windows. <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+
+  <section class="dl-steps" aria-labelledby="steps-title">
+    <h2 id="steps-title">Three steps</h2>
+    <ol>
+      <li><h3>Unpack</h3><p>Linux: <code>tar xzf sakugra-studio-linux-x64.tar.gz</code>. Windows: right-click the .zip, then Extract All. macOS: double-click the .tar.gz.</p></li>
+      <li><h3>Launch</h3><p>Linux: <code>./sakugra-launch.sh</code>. Windows: double-click <code>Sakugra-Atelier.bat</code>. macOS: double-click <code>Sakugra Atelier.command</code> (the first time, right-click and choose Open). The first run checks your machine, then the studio opens at <code>http://127.0.0.1:5185/</code>. It only listens on your computer.</p></li>
+      <li><h3>Connect your agent</h3><p>Run <code>./install-plugins.sh</code> (Windows: right-click Install-Plugins and choose Run with PowerShell). It installs the plugin and prints the one-line MCP command for your agent.</p></li>
+    </ol>
+  </section>
+
+  <section class="dl-help" aria-labelledby="help-title">
+    <h2 id="help-title">If something is off</h2>
+    <dl>
+      <dt>"node was not found" or "needs Node.js 22+"</dt><dd>Install the LTS from nodejs.org, then launch again.</dd>
+      <dt>Port 5185 is busy</dt><dd>Sakugra is probably open already: visit <code>http://127.0.0.1:5185/</code>, or start it with <code>--port 5190</code>.</dd>
+      <dt>macOS says the developer cannot be verified</dt><dd>Right-click the .command and choose Open, or run <code>./install-macos-app.sh</code> once.</dd>
+      <dt>Windows will not run the PowerShell script</dt><dd>Use <code>Sakugra-Atelier.bat</code> instead.</dd>
+      <dt>Anything else</dt><dd>Run the doctor and send its output with Feedback: <code>node sakugra-studio.mjs doctor</code>. It prints no names, home paths or secrets.</dd>
+    </dl>
+    <p><a class="btn btn-solid" href="mailto:sakugrahelp@gmail.com" data-feedback-open>Send feedback</a></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <img class="foot-seal" src="./assets/brand/f03-seal-64.png" alt="" width="56" height="56">
+    <p class="foot-line">Printed with 0 AI-generated pixels. Every plate on this page was cut by code you can read.</p>
+    <ul class="foot-links">
+      <li><a href="./index.html">Sakugra home</a></li>
+      <li><a href="./legal.html">Terms, privacy &amp; licenses</a></li>
+      <li><a href="mailto:sakugrahelp@gmail.com">sakugrahelp@gmail.com</a></li>
+    </ul>
+    <p class="foot-copy">© 2026 Sakugra. Sakugra™ and Sakugra Atelier™ are trademarks of Sakugra.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,112 @@
+HIERARCHY
+ROOT Hips
+{
+	OFFSET 0.0 93.0 0.0
+	CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
+	JOINT Spine
+	{
+		OFFSET 0.0 10.0 0.0
+		CHANNELS 3 Zrotation Xrotation Yrotation
+		JOINT Head
+		{
+			OFFSET 0.0 50.0 0.0
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			End Site
+			{
+				OFFSET 0.0 18.0 0.0
+			}
+		}
+		JOINT LeftArm
+		{
+			OFFSET 18.0 40.0 0.0
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT LeftForeArm
+			{
+				OFFSET 0.0 -28.0 0.0
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				JOINT LeftHand
+				{
+					OFFSET 0.0 -26.0 0.0
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					End Site
+					{
+						OFFSET 0.0 -8.0 0.0
+					}
+				}
+			}
+		}
+		JOINT RightArm
+		{
+			OFFSET -18.0 40.0 0.0
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT RightForeArm
+			{
+				OFFSET 0.0 -28.0 0.0
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				JOINT RightHand
+				{
+					OFFSET 0.0 -26.0 0.0
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					End Site
+					{
+						OFFSET 0.0 -8.0 0.0
+					}
+				}
+			}
+		}
+	}
+	JOINT LeftUpLeg
+	{
+		OFFSET 9.0 0.0 0.0
+		CHANNELS 3 Zrotation Xrotation Yrotation
+		JOINT LeftLeg
+		{
+			OFFSET 0.0 -44.0 0.0
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT LeftFoot
+			{
+				OFFSET 0.0 -42.0 0.0
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				JOINT LeftToeBase
+				{
+					OFFSET 0.0 -6.0 14.0
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					End Site
+					{
+						OFFSET 0.0 0.0 5.0
+					}
+				}
+			}
+		}
+	}
+	JOINT RightUpLeg
+	{
+		OFFSET -9.0 0.0 0.0
+		CHANNELS 3 Zrotation Xrotation Yrotation
+		JOINT RightLeg
+		{
+			OFFSET 0.0 -44.0 0.0
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT RightFoot
+			{
+				OFFSET 0.0 -42.0 0.0
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				JOINT RightToeBase
+				{
+					OFFSET 0.0 -6.0 14.0
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					End Site
+					{
+						OFFSET 0.0 0.0 5.0
+					}
+				}
+			}
+		}
+	}
+}
+MOTION
+Frames: 3
+Frame Time: 0.033333
+0.0 93.0 0.0 0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0
+0.0 92.5 2.0 0.0 0.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 20.0 0.0  0.0 -10.0 0.0  0.0 0.0 0.0  0.0 -20.0 0.0  0.0 -15.0 0.0  0.0 0.0 0.0  0.0 -20.0 0.0  0.0 30.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 15.0 0.0  0.0 5.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0
+0.0 92.0 4.0 0.0 0.0 10.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 30.0 0.0  0.0 -15.0 0.0  0.0 0.0 0.0  0.0 -30.0 0.0  0.0 -20.0 0.0  0.0 0.0 0.0  0.0 -30.0 0.0  0.0 40.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0  0.0 20.0 0.0  0.0 5.0 0.0  0.0 0.0 0.0  0.0 0.0 0.0

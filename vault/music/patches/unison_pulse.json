@@ -1,0 +1,28 @@
+{
+  "id": "music.patches.unison_pulse",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/unison_pulse.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "music:lead",
+    "music:arp",
+    "music:unison_pulse"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "adaa",
+    "unison"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Music Musicality Overhaul v2 (Slice 2 TONE-PITCHED)",
+  "module_source": "packages/sfx-foley/src/music/engine/inst/warmUnison.ts",
+  "summary": "Warm asymmetric unison v2: 7/3-voice detuned pulse/saw synth with side-only stereo width, ADAA warmth and post-LPF across Chrome lead/arp and Noir braam.",
+  "module_sha256": "62a894587ad6ebfc91bc3da4298f1d2ec756dea079c305aa9d38cb04d7423141"
+}

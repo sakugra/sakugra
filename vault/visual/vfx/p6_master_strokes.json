@@ -1,0 +1,43 @@
+{
+  "id": "visual.vfx.p6_master_strokes",
+  "domain": "visual",
+  "category": "vfx",
+  "path": "vault/visual/vfx/p6_master_strokes.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "stroke:copperplate_oval",
+    "stroke:swan_neck_s",
+    "stroke:burin_swell",
+    "stroke:golden_spiral",
+    "stroke:deco_sunburst",
+    "contours:founder_bust",
+    "contours:zeus_bust",
+    "contours:peony_bouquet",
+    "contours:penrose_totem",
+    "contours:gothic_vault",
+    "contours:swallow_crane"
+  ],
+  "tags": [
+    "ref_stroke",
+    "contour_polylines",
+    "width_profile",
+    "lazy_cache"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P6 Reference + Web Kit Wave (W4)",
+  "exports": [
+    "p6.masterStrokes",
+    "p6.subjectContours",
+    "p6.burinSwell",
+    "p6.copperplateWidth",
+    "p6.resampleArc"
+  ],
+  "module_source": "packages/asset-vault/src/p6/strokes.ts",
+  "summary": "Master reference curves with analytic width profiles (copperplate oval + swan-neck S, burin swell, golden compass spiral, Deco sunburst) and lazily traced subject ContourPolylineSets for the contour spark reveal.",
+  "module_sha256": "80eb4372b45617e350e73e25bf4ed14125bdf8c45389bde4189f93a88d7b4feb"
+}

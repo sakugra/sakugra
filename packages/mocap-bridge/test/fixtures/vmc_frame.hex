@@ -1,0 +1,15 @@
+; One UDP datagram of the VMC protocol, written by hand: an OSC bundle with
+; /VMC/Ext/T (1.5 s) and one /VMC/Ext/Bone/Pos for Hips.
+; Bone position (0.5, 1.0, 0.25), rotation (0, 0.70710677, 0, 0.70710677) in Unity axes.
+23 62 75 6e 64 6c 65 00          ; "#bundle"
+00 00 00 00 00 00 00 01          ; time tag: immediately
+00 00 00 14                      ; element size 20
+2f 56 4d 43 2f 45 78 74 2f 54 00 00   ; "/VMC/Ext/T"
+2c 66 00 00                      ; ",f"
+3f c0 00 00                      ; 1.5
+00 00 00 44                      ; element size 68
+2f 56 4d 43 2f 45 78 74 2f 42 6f 6e 65 2f 50 6f 73 00 00 00   ; "/VMC/Ext/Bone/Pos"
+2c 73 66 66 66 66 66 66 66 00 00 00   ; ",sfffffff"
+48 69 70 73 00 00 00 00          ; "Hips"
+3f 00 00 00 3f 80 00 00 3e 80 00 00   ; position
+00 00 00 00 3f 35 04 f3 00 00 00 00 3f 35 04 f3   ; rotation

@@ -1,0 +1,29 @@
+{
+  "id": "visual.props.calligraphy_seal",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/calligraphy_seal.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "stamp:seal",
+    "typography:colophon"
+  ],
+  "tags": [
+    "5_stroke",
+    "vermilion"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P4 04-autonomous-wildcard-b",
+  "exports": [
+    "p4.stampSeal",
+    "p4.VERMILION"
+  ],
+  "module_source": "packages/asset-vault/src/p4/seal.ts",
+  "summary": "5-stroke calligraphy colophon seal stamper (relief and intaglio cuts, paper tooth).",
+  "module_sha256": "1ec467b6b093301067cb7498e2e1c4f643cb5337217faf886cc769d39218d2b4"
+}

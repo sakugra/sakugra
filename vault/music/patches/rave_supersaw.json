@@ -1,0 +1,72 @@
+{
+  "id": "music.patches.rave_supersaw",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/rave_supersaw.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:rave_supersaw",
+    "music:srave",
+    "music:supersaw",
+    "music:rave_lead",
+    "music:lead"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "srave",
+    "unison_16",
+    "jp8k",
+    "zdf_ladder",
+    "mpe"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Wave M1b Flagship Synth + S-rave vault",
+  "exports": [
+    "SRAVE_VAULT_PATCHES.rave_supersaw"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/supersawV2.ts",
+  "summary": "S-rave anthem: 16-voice JP-8000 supersaw v2, 0.7 side width, mono sub, ladder cutoff breathing on a 1-bar LFO, MPE timbre -> detune.",
+  "instrument": "supersaw_v2",
+  "patch": {
+    "preset": "rave_anthem",
+    "voices": 16,
+    "detuneCents": 32,
+    "detuneCurve": "jp8k",
+    "phaseMode": "random",
+    "sideScale": 0.7,
+    "subMix": 0.3,
+    "filterTopology": "ladder4",
+    "cutoffHz": 1200,
+    "lfos": [
+      {
+        "id": "lfo1",
+        "shape": "triangle",
+        "syncBeats": 4
+      }
+    ],
+    "modRoutes": [
+      {
+        "source": "lfo1",
+        "target": "cutoff",
+        "amount": 0.35
+      },
+      {
+        "source": "timbre",
+        "target": "detune",
+        "amount": 0.5
+      },
+      {
+        "source": "macro1",
+        "target": "spread",
+        "amount": 0.2
+      }
+    ]
+  },
+  "module_sha256": "a12d10c446f67f5a44eaef4d15534fbdc7f21ceb6a95e5f6c420888631cf5f47"
+}

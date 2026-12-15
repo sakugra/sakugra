@@ -1,0 +1,35 @@
+{
+  "id": "visual.props.cordless_drill_cutaway",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/cordless_drill_cutaway.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:cordless_drill",
+    "prop:drill_cutaway",
+    "mesh:cordless_drill"
+  ],
+  "tags": [
+    "cutaway",
+    "two_stage_planetary_16x",
+    "clutch_detents",
+    "kit_gbuffer",
+    "subsystem_spotlight"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave 2A Cordless Drill Teardown (vault assembly)",
+  "exports": [
+    "p6.buildCordlessDrillInternalMeshes",
+    "p6.buildCordlessDrillShellMeshes",
+    "p6.rasterizeCordlessDrillGbuffer",
+    "p6.evalDrillKinematics"
+  ],
+  "module_source": "packages/asset-vault/src/p6/cordlessDrillAssembly.ts",
+  "summary": "Cordless drill cutaway at the 60 fps kinematic pose: motor, two 4:1 planetary stages, slip clutch with detent balls, chuck jaws and 18V pack inside a peelable clamshell; ortho kit G-buffer.",
+  "module_sha256": "bc997e0bf3badc87dc11803c16cd7f77c5e9f5df78769cb1c795f86e482dfec0"
+}

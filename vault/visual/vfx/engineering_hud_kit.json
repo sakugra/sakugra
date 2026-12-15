@@ -1,0 +1,31 @@
+{
+  "id": "visual.vfx.engineering_hud_kit",
+  "domain": "visual",
+  "category": "vfx",
+  "path": "vault/visual/vfx/engineering_hud_kit.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "hud:engineering_dashboard",
+    "hud:analog_tach",
+    "hud:step_sequencer"
+  ],
+  "tags": [
+    "retro_engineering_hud",
+    "analog_tach",
+    "step_sequencer",
+    "detmath"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave 2A Bicycle Freehub Ratchet (vault assembly)",
+  "exports": [
+    "p6.renderEngineeringHudFrame"
+  ],
+  "module_source": "packages/asset-vault/src/p6/engineeringHudKit.ts",
+  "summary": "Retro Engineering HUD kit: transport label, title block, analog tachometer gauge and a lit-step pawl sequencer rendered deterministically over a cutaway frame.",
+  "module_sha256": "b28971574910e749687b2a52b4f55e2e0a26b1e30c75435e3fba2b94ec44b3e6"
+}

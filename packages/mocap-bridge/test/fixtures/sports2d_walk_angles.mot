@@ -1,0 +1,15 @@
+Angles
+version=1
+nRows=4
+nColumns=15
+inDegrees=yes
+
+Units are S.I. units (second, meters, Newtons, ...)
+If the header above contains a line with 'inDegrees', this indicates whether rotational values are in degrees (yes) or radians (no).
+
+endheader
+time	Right ankle	Left ankle	Right knee	Left knee	Right foot	Left foot	Right shank	Left shank	Right thigh	Left thigh	Trunk	Head	Right arm	Left arm
+0.000000	92.0	95.0	8.0	15.0	0.0	-5.0	92.0	105.0	100.0	80.0	88.0	85.0	75.0	105.0
+0.033333	93.0	94.0	10.0	14.0	2.0	-4.0	94.0	103.0	102.0	79.0	88.0	85.0	73.0	107.0
+0.066667	94.0	93.0	12.0	13.0	4.0	-3.0	96.0	101.0	104.0	78.0	88.5	85.0	71.0	109.0
+0.100000	95.0	92.0	14.0	12.0	6.0	-2.0	98.0	99.0	106.0	77.0	89.0	85.0	69.0	111.0

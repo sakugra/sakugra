@@ -1,0 +1,31 @@
+{
+  "id": "visual.architecture.keystone_arch",
+  "domain": "visual",
+  "category": "architecture",
+  "path": "vault/visual/architecture/keystone_arch.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "arch:keystone_arch",
+    "arch:column",
+    "arch:plinth",
+    "arch:masonry"
+  ],
+  "tags": [
+    "voussoirs",
+    "lathe"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P3 03-autonomous-wildcard-a",
+  "exports": [
+    "p3.buildArchitecture",
+    "p3.buildKeystone"
+  ],
+  "module_source": "packages/asset-vault/src/p3/architecture.ts",
+  "summary": "Nine-voussoir masonry arch with removable keystone, piers, imposts, plinth and two lathe-turned columns.",
+  "module_sha256": "634cd4ded2a11d29fa800b0de3054add2198c8b9ad400d7db2cfc0c14ec9fe60"
+}

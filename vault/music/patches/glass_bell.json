@@ -1,0 +1,27 @@
+{
+  "id": "music.patches.glass_bell",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/glass_bell.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:glass_bell"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "P1 01-nobody-knows-you-reel",
+  "exports": [
+    "p1.glassBell"
+  ],
+  "module_source": "packages/asset-vault/src/p1/voices.ts",
+  "summary": "Inharmonic glass bell (1, 2.76, 5.40, 8.93) with tremolo shimmer.",
+  "module_sha256": "976b5377f329807cbad4b6c6c33fd15c45c32af74a5c49f0d1f9cf5f405674cd"
+}

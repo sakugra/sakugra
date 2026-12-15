@@ -1,0 +1,70 @@
+#version 450
+
+// Sakugra Atelier: Generic Multi-Pass Post-FX — Pass B/C (Push-Constant Separable Blur)
+// Zero-AI deterministic Vulkan 1.4 compute shader (ai_generated_pixels: 0).
+//
+// Driven by push constants:
+//   axis   : 0 = horizontal (X), 1 = vertical (Y)
+//   radius : half-kernel radius in pixels (e.g. 3 for DoF, 7 for halation, 24/1 for anamorphic)
+//   width  : buffer width (quarter-res dw)
+//   height : buffer height (quarter-res dh)
+//   mode   : 0 = uniform box (2-pass tent DoF bokeh), 1 = soft Gaussian halation, 2 = exponential anamorphic streak
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform BlurPush {
+  uint axis;
+  uint radius;
+  uint width;
+  uint height;
+  uint mode;
+} pc;
+
+layout(std430, binding = 0) readonly  buffer SrcBuf { vec4 srcBuf[]; };
+layout(std430, binding = 1) writeonly buffer DstBuf { vec4 dstBuf[]; };
+
+float kernelWeight(int k, int r, uint mode) {
+  if (r <= 0) return 1.0;
+  if (mode == 0u) {
+    return 1.0;
+  }
+  float t = float(k) / float(r);
+  if (mode == 1u) {
+    return exp(-1.15 * t * t);
+  }
+  // Mode 2: crisp bright core with long optical anamorphic streak wings
+  return exp(-1.35 * abs(t));
+}
+
+void main() {
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  if (gid.x >= pc.width || gid.y >= pc.height) return;
+
+  int r = int(min(pc.radius, 64u));
+  int w = int(pc.width);
+  int h = int(pc.height);
+  int cx = int(gid.x);
+  int cy = int(gid.y);
+
+  vec4 acc = vec4(0.0);
+  float wSum = 0.0;
+
+  if (pc.axis == 0u) {
+    uint rowOff = gid.y * pc.width;
+    for (int k = -r; k <= r; ++k) {
+      int sx = clamp(cx + k, 0, w - 1);
+      float wt = kernelWeight(k, r, pc.mode);
+      acc += srcBuf[rowOff + uint(sx)] * wt;
+      wSum += wt;
+    }
+  } else {
+    for (int k = -r; k <= r; ++k) {
+      int sy = clamp(cy + k, 0, h - 1);
+      float wt = kernelWeight(k, r, pc.mode);
+      acc += srcBuf[uint(sy) * pc.width + gid.x] * wt;
+      wSum += wt;
+    }
+  }
+
+  dstBuf[gid.y * pc.width + gid.x] = acc / max(wSum, 1e-6);
+}

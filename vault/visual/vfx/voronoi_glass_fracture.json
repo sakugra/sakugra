@@ -1,0 +1,27 @@
+{
+  "id": "visual.vfx.voronoi_glass_fracture",
+  "domain": "visual",
+  "category": "vfx",
+  "path": "vault/visual/vfx/voronoi_glass_fracture.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "vfx:glass_fracture",
+    "vfx:screen_shatter"
+  ],
+  "tags": [
+    "screen_space"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P1 01-nobody-knows-you-reel",
+  "exports": [
+    "p1.voronoiGlassFracture"
+  ],
+  "module_source": "packages/asset-vault/src/p1/voronoi.ts",
+  "summary": "Deterministic jittered-grid Voronoi glass fracture: release mask + crack-line glow.",
+  "module_sha256": "1e8cf53a9907f516d1f52310cb92056b03700f2a23b1bcefdf1cb84aa4ed3833"
+}

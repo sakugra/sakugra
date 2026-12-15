@@ -1,0 +1,1059 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// 256-byte std140 uniform block (16 x vec4 = 64 floats) matching sakugra_vk_march.cpp
+layout(std140, binding = 0) uniform Params {
+  vec4 u0;  // x=width, y=height, z=frame, w=startFrame
+  vec4 u1;  // x=fps, y=bpm, z=kick, w=bass
+  vec4 u2;  // x=rms, y=shotProgress (0..1), z=dispersion, w=snareFlash
+  vec4 u3;  // x=camYaw, y=camPitch, z=camZoom, w=exposure
+  vec4 u4;  // x=shotId (0..5), y=subCut (0..3), z=paletteMix, w=sec
+  vec4 u5;  // x=waterRippleAmp, y=seed, z=ringSpin, w=travelPhase
+  vec4 u6;  // x=camRoll, y=printStyleMix (0..1 Copperplate), z=speedLineMix, w=horizonGlow
+  vec4 u7;  // x=anamorphicAmp, y=godRayAmp, z=halftoneStrength, w=cutFlash
+  vec4 u8;
+  vec4 u9;
+  vec4 u10;
+  vec4 u11;
+  vec4 u12;
+  vec4 u13;
+  vec4 u14;
+  vec4 u15;
+};
+
+layout(std430, binding = 1) buffer DiffuseOut { uint diffuseRgba[]; };
+layout(std430, binding = 2) buffer NormalOut  { uint normalRgba[]; };
+layout(std430, binding = 3) buffer DepthOut   { float depthOut[]; };
+layout(std430, binding = 4) buffer PartOut    { uint partIds[]; };
+
+const float PI  = 3.14159265359;
+const float TAU = 6.28318530718;
+
+const uint PART_SKY       = 0u;
+const uint PART_OCEAN     = 1u;
+const uint PART_MONOLITH  = 2u;
+const uint PART_CRYSTAL   = 3u;
+const uint PART_ECLIPSE   = 4u;
+const uint PART_WATERFALL = 5u;
+const uint PART_TRIM      = 6u; // Brushed gold/chrome astrolabe rings, spire trim & summit meridian
+
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float hash11(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fract(p);
+}
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+vec3 hash33(vec3 p3) {
+  p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yxz + 33.33);
+  return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; ++i) {
+    v += a * noise2(p);
+    p = m * p * 2.03 + vec2(17.1, 31.7);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+float sdOcta(vec3 p, float s) {
+  p = abs(p);
+  return (p.x + p.y + p.z - s) * 0.57735027;
+}
+
+float sdTorusXY(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xy) - t.x, p.z);
+  return length(q) - t.y;
+}
+
+// Precision octagonal-bevel horological ring with crisp facet catchlights
+float sdBevelRingXY(vec3 p, float R, float rx, float rz) {
+  vec2 q = abs(vec2(length(p.xy) - R, p.z));
+  float dBox = max(q.x - rx, q.y - rz);
+  float dCham = (q.x + q.y - (rx + rz) * 0.80) * 0.70710678;
+  return max(dBox, dCham) - 0.010;
+}
+
+vec3 accentWarm() { return vec3(1.00, 0.54, 0.16); }
+vec3 accentFire() { return vec3(0.92, 0.22, 0.08); }
+vec3 accentCyan() { return vec3(0.10, 0.86, 1.00); }
+vec3 accentGold() { return vec3(1.00, 0.80, 0.42); }
+
+// Deep velvet cosmic starfield + atmospheric cloud strata + distant jagged coastal silhouettes
+vec3 evalStarSky(vec3 rd, float warmBias, bool drawSeaStacks) {
+  vec3 zenith = mix(vec3(0.001, 0.002, 0.008), vec3(0.002, 0.002, 0.010), warmBias);
+  vec3 midSky = mix(vec3(0.004, 0.009, 0.025), vec3(0.013, 0.007, 0.019), warmBias);
+  float elev = clamp(rd.y * 1.8 + 0.04, 0.0, 1.0);
+  vec3 col = mix(midSky, zenith, pow(elev, 0.58));
+
+  // Layered cosmic nebula / atmospheric twilight cloud strata
+  vec2 cuv = vec2(atan(rd.x, -rd.z) * 2.2, rd.y * 5.8 + u4.w * 0.014);
+  float neb = fbm2(cuv);
+  float neb2 = fbm2(cuv * 2.4 + vec2(3.1, -u4.w * 0.02));
+  col += mix(accentCyan(), accentWarm(), warmBias) * smoothstep(0.46, 0.88, neb) * 0.042 * smoothstep(-0.02, 0.35, rd.y);
+  col += mix(vec3(0.45, 0.14, 0.75), accentFire(), warmBias) * smoothstep(0.54, 0.90, neb2) * 0.026 * smoothstep(0.02, 0.40, rd.y);
+
+  // Tight, dramatic burning horizon laser-glow
+  float hor = exp(-abs(rd.y - 0.008) * 28.0);
+  float horWide = exp(-abs(rd.y - 0.015) * 9.2);
+  float gBoost = clamp(u6.w, 0.4, 1.8);
+  vec3 hCol = mix(accentCyan(), accentWarm(), warmBias);
+  vec3 hSub = mix(vec3(0.10, 0.24, 0.72), accentFire(), warmBias);
+  col += hSub * horWide * 0.15 * gBoost;
+  col += hCol * hor * 0.40 * gBoost;
+
+  // Distant jagged silhouetted coastal basalt sea-stacks on far left/right horizon (Shots 1 & 6!)
+  if (drawSeaStacks && rd.y > -0.02 && rd.y < 0.15) {
+    float az = atan(rd.x, -rd.z);
+    float edgeMask = smoothstep(0.16, 0.34, abs(az));
+    float peaks = (0.015 + 0.075 * pow(noise2(vec2(az * 14.0, 2.3)), 1.7) + 0.025 * noise2(vec2(az * 34.0, 5.1))) * edgeMask;
+    if (rd.y < peaks) {
+      col = mix(col * 0.15, vec3(0.003, 0.004, 0.009), 0.86);
+    }
+  }
+
+  // Two-layer pinpoint starfield (crisp bright stars + fine galactic dust stars)
+  vec3 absRd = abs(rd);
+  vec2 starUv = (absRd.y > absRd.z && absRd.y > absRd.x)
+    ? rd.xz / (absRd.y + 0.20)
+    : rd.xy / (abs(rd.z) + 0.35);
+  for (int sl = 0; sl < 2; ++sl) {
+    vec2 sc = starUv * (sl == 0 ? 68.0 : 145.0);
+    vec2 id = floor(sc);
+    vec2 f = fract(sc) - 0.5;
+    float rnd = hash21(id + float(sl) * 41.3);
+    float thresh = (sl == 0) ? 0.962 : 0.976;
+    if (rnd > thresh) {
+      float s = exp(-dot(f, f) * (sl == 0 ? 170.0 : 240.0));
+      float tw = 0.65 + 0.35 * sin(u4.w * (2.2 + float(sl)) + rnd * 80.0);
+      vec3 tint = mix(vec3(0.76, 0.90, 1.0), vec3(1.0, 0.84, 0.66), fract(rnd * 17.3));
+      col += tint * s * tw * (sl == 0 ? 1.55 : 0.85);
+    }
+  }
+  return col;
+}
+
+// ============================================================================
+// DETAIL-MAXED GEODESIC BLACK HOLE ("GARGANTUA" — High-Frequency Keplerian Filaments!)
+// ============================================================================
+vec3 evalGargantua(vec3 ro, vec3 rd, vec3 bhPos, float rs, float diskTilt, float spin, float cyanMix, out float bhHitAlpha) {
+  bhHitAlpha = 0.0;
+  vec3 oc = ro - bhPos;
+  float b = dot(oc, rd);
+  float boundR = rs * 6.5;
+  float c = dot(oc, oc) - boundR * boundR;
+  float disc = b * b - c;
+  if (disc < 0.0) return evalStarSky(rd, 1.0 - cyanMix, false);
+
+  float tEnter = max(0.0, -b - sqrt(disc));
+  vec3 p = ro + rd * tEnter;
+  vec3 dir = rd;
+
+  vec3 accum = vec3(0.0);
+  float trans = 1.0;
+  bool swallowed = false;
+  float minR = 1e6;
+
+  mat2 tiltM = rot2(diskTilt);
+  float diskInner = rs * 1.48;
+  float diskOuter = rs * 5.05;
+
+  for (int i = 0; i < 76; ++i) {
+    vec3 rel = p - bhPos;
+    float r = length(rel);
+    minR = min(minR, r);
+
+    if (r < rs * 1.02) {
+      swallowed = true;
+      bhHitAlpha = 1.0;
+      break;
+    }
+    if (r > boundR * 1.08 && dot(rel, dir) > 0.0) break;
+
+    vec3 loc = rel;
+    loc.yz = tiltM * loc.yz;
+    float rDisk = length(loc.xz);
+    float diskThick = rs * (0.052 + 0.036 * smoothstep(diskInner, diskOuter, rDisk));
+
+    float nearPlane = abs(loc.y) * 0.44 + diskThick * 0.34;
+    float stepLen = clamp(min(r * 0.13, nearPlane), rs * 0.052, rs * 0.52);
+
+    float grav = 1.62 * (rs * rs) / (r * r * r);
+    dir = normalize(dir - rel * (grav * stepLen));
+
+    if (rDisk > diskInner * 0.90 && rDisk < diskOuter && abs(loc.y) < diskThick * 3.2) {
+      float yProf = exp(-(loc.y * loc.y) / (diskThick * diskThick * 0.48));
+      float rNorm = clamp((rDisk - diskInner) / (diskOuter - diskInner), 0.0, 1.0);
+      float rProf = smoothstep(0.0, 0.06, rNorm) * pow(1.0 - rNorm, 2.25);
+
+      float ang = atan(loc.z, loc.x);
+      float spiral = ang + 9.2 / (0.35 + rNorm) - spin * (2.8 - 1.3 * rNorm);
+      // Multi-scale Keplerian plasma turbulence + blazing fine filament lanes!
+      float turb1 = fbm2(vec2(spiral * 1.6, rNorm * 10.5 - spin * 0.42));
+      float turb2 = noise2(vec2(spiral * 5.5, rNorm * 28.0 - spin * 1.1));
+      float filament = 0.22 + 0.78 * pow(0.5 + 0.5 * sin(spiral * 6.0 + turb1 * 6.5), 1.5);
+      float fineRing = 0.72 + 0.45 * sin(rNorm * 42.0 + turb2 * 3.5);
+      float density = yProf * rProf * (0.35 + 1.15 * turb1) * filament * fineRing;
+
+      float doppler = clamp(0.64 - (loc.x / max(rDisk, 0.01)) * 0.52, 0.22, 1.40);
+      vec3 hotCore = mix(vec3(1.00, 0.94, 0.74), vec3(0.84, 0.97, 1.00), cyanMix * 0.58);
+      vec3 midCol  = mix(vec3(1.00, 0.44, 0.07), vec3(0.10, 0.80, 1.00), cyanMix * 0.54);
+      vec3 edgeCol = mix(vec3(0.58, 0.07, 0.02), vec3(0.45, 0.08, 0.76), cyanMix * 0.65);
+
+      vec3 diskCol = mix(hotCore, midCol, smoothstep(0.04, 0.40, rNorm));
+      diskCol = mix(diskCol, edgeCol, smoothstep(0.36, 0.92, rNorm));
+      float pulse = 1.0 + 0.26 * clamp(u1.z, 0.0, 1.5) + 0.16 * clamp(u2.w, 0.0, 1.0);
+      float ds = stepLen / (rs * 0.16);
+      vec3 emit = diskCol * density * doppler * 0.23 * pulse * ds;
+      accum += emit * trans;
+      trans *= exp(-density * 0.34 * ds);
+      if (trans < 0.015) break;
+    }
+
+    p += dir * stepLen;
+  }
+
+  if (!swallowed) {
+    float photonRing = exp(-abs(minR - rs * 1.14) * (17.0 / rs));
+    vec3 photonCol = mix(vec3(1.0, 0.82, 0.42), vec3(0.48, 0.94, 1.0), cyanMix * 0.48);
+    accum += photonCol * photonRing * (1.32 + 0.48 * clamp(u1.z, 0.0, 1.5)) * trans;
+  }
+
+  vec3 bg = swallowed ? vec3(0.0) : evalStarSky(dir, 1.0 - cyanMix, false);
+  return accum + bg * trans;
+}
+
+// High-detail capillary + swell ocean wave height & normal
+float oceanWaveHeight(vec2 xz, float t) {
+  return fbm2(xz * 0.42 + vec2(t * 0.18, -t * 0.26)) * 0.58
+       + fbm2(xz * 1.45 + vec2(-t * 0.44, t * 0.32)) * 0.28
+       + noise2(xz * 5.6 + vec2(t * 1.0, -t * 1.3)) * 0.09
+       + noise2(xz * 14.5 + vec2(-t * 1.9, t * 1.6)) * 0.05;
+}
+
+vec3 evalOceanNormal(vec2 xz, float t, float amp, out float crest) {
+  float h0 = oceanWaveHeight(xz, t);
+  float eps = 0.065;
+  float hx = oceanWaveHeight(xz + vec2(eps, 0.0), t);
+  float hz = oceanWaveHeight(xz + vec2(0.0, eps), t);
+  crest = smoothstep(0.64, 0.88, h0);
+  return normalize(vec3((h0 - hx) * amp / eps, 1.0, (h0 - hz) * amp / eps));
+}
+
+// ============================================================================
+// SHOT 1 (shotId == 0): "THE FROZEN TIDE" — Detail-Maxed Macro Ocean + Dual-Layer Rising Droplets
+// ============================================================================
+vec2 mapShot0(vec3 p) {
+  float t = u4.w;
+  float oceanY = -0.35 + 0.065 * sin(p.x * 0.72 + t * 0.62) * cos(p.z * 0.52 - t * 0.52);
+  float dBest = p.y - oceanY;
+  float mat = float(PART_OCEAN);
+
+  // Two parallax layers of rising gravity-defying crystal water droplets!
+  if (p.z < -0.5 && p.z > -18.0 && p.y > -0.3 && p.y < 6.8) {
+    float rise = t * (0.28 + 0.34 * smoothstep(1.8, 7.2, t));
+    // Layer A: Hero macro beads
+    vec3 cellA = vec3(1.12, 1.22, 1.32);
+    vec3 psA = p - vec3(0.0, rise, 0.0);
+    vec3 idA = floor(psA / cellA);
+    vec3 qA = mod(psA, cellA) - 0.5 * cellA;
+    vec3 rndA = hash33(idA + 13.7);
+    if (rndA.x > 0.30) {
+      vec3 qd = qA - (rndA - 0.5) * cellA * 0.52;
+      qd.y *= 0.82;
+      float dDrop = length(qd) - (0.032 + 0.055 * pow(rndA.y, 2.1));
+      if (dDrop < dBest) { dBest = dDrop; mat = float(PART_CRYSTAL); }
+    }
+    // Layer B: Fine mist micro-droplets rising slightly faster!
+    vec3 cellB = vec3(0.68, 0.78, 0.82);
+    vec3 psB = p - vec3(0.35, rise * 1.32, 0.25);
+    vec3 idB = floor(psB / cellB);
+    vec3 qB = mod(psB, cellB) - 0.5 * cellB;
+    vec3 rndB = hash33(idB + 59.1);
+    if (rndB.x > 0.52 && p.z > -9.5) {
+      vec3 qd = qB - (rndB - 0.5) * cellB * 0.50;
+      qd.y *= 0.78;
+      float dDrop = length(qd) - (0.012 + 0.018 * rndB.y);
+      if (dDrop < dBest) { dBest = dDrop; mat = float(PART_CRYSTAL); }
+    }
+  }
+  return vec2(dBest, mat);
+}
+
+// ============================================================================
+// SHOT 2 (shotId == 1): "THE MONOLITH & GARGANTUA" — Fluted Dune Cathedral + Summit Ring + Basalt Reefs
+// ============================================================================
+vec2 mapShot1(vec3 p) {
+  float oceanY = -0.6;
+  float dBest = p.y - oceanY;
+  float mat = float(PART_OCEAN);
+
+  vec3 pm = p - vec3(0.0, 2.2, -16.0);
+  float taper = clamp(1.0 - (pm.y + 2.5) * 0.065, 0.38, 1.15);
+
+  // Multi-tiered Art-Deco cathedral plinth + stepped flying buttress wings + fluted tapered spire
+  float dPlinth = sdBox(pm - vec3(0.0, -2.18, 0.0), vec3(2.55, 0.82, 1.55)) - 0.05;
+  float dWing   = sdBox(vec3(abs(pm.x) - 2.05, pm.y + 1.35, pm.z), vec3(0.42, 1.25, 0.82)) - 0.04;
+  float dTier1  = sdBox(pm - vec3(0.0, -0.62, 0.0), vec3(1.62, 1.38, 1.08)) - 0.04;
+  float dTier2  = sdBox(pm - vec3(0.0, 0.95, 0.0), vec3(1.18, 1.15, 0.88)) - 0.035;
+  float dShaft  = sdBox(vec3(pm.x / taper, pm.y - 1.55, pm.z / taper), vec3(0.92, 3.68, 0.70)) * taper - 0.03;
+  // Crisp vertical cathedral flutes carved cleanly along the shaft & tiers!
+  float flutes  = smoothstep(0.25, 0.88, cos(pm.x * 20.0)) * 0.022 * step(abs(pm.x), 1.55);
+  float dCleft  = sdBox(pm - vec3(0.0, 3.92, 0.0), vec3(0.24, 2.38, 1.35));
+  float dMono   = max(min(min(min(dPlinth, dWing), min(dTier1, dTier2)), dShaft) + flutes, -dCleft);
+
+  // Flanking fluted sentinel towers with stepped crowns at x = +-5.8
+  vec3 ps = vec3(abs(p.x) - 5.8, p.y - 1.2, p.z + 20.0);
+  float sTap = clamp(1.0 - (ps.y + 1.8) * 0.09, 0.45, 1.05);
+  float dSent = sdBox(vec3(ps.x / sTap, ps.y, ps.z / sTap), vec3(0.58, 3.05, 0.58)) * sTap - 0.03;
+  float dSentCrown = sdBox(ps - vec3(0.0, 3.25, 0.0), vec3(0.22, 0.55, 0.22)) - 0.02;
+  dMono = min(dMono, min(dSent, dSentCrown));
+
+  // Craggy jagged volcanic basalt sea-reefs breaking through the ocean surface around the monolith base!
+  if (p.y < 0.85 && p.z < -7.0 && p.z > -24.0) {
+    vec2 rf = vec2(abs(p.x) - 3.4, p.z + 13.5);
+    float dReefA = length(vec3(rf.x, (p.y + 0.65) * 1.4, rf.y)) - (0.95 + 0.35 * noise2(p.xz * 2.2));
+    vec2 rf2 = vec2(abs(p.x) - 1.8, p.z + 11.2);
+    float dReefB = length(vec3(rf2.x, (p.y + 0.72) * 1.6, rf2.y)) - (0.58 + 0.25 * noise2(p.xz * 3.1));
+    dMono = min(dMono, min(dReefA, dReefB));
+  }
+
+  if (dMono < dBest) { dBest = dMono; mat = float(PART_MONOLITH); }
+
+  // Floating rotating golden Meridian Ring suspended right inside the summit cleft!
+  vec3 qRing = pm - vec3(0.0, 4.15, 0.0);
+  qRing.xz *= rot2(u5.z * 0.85);
+  float dSummitRing = sdBevelRingXY(qRing, 0.54, 0.032, 0.026);
+  float dSummitGem = sdOcta(qRing, 0.16);
+  if (dSummitRing < dBest) { dBest = dSummitRing; mat = float(PART_TRIM); }
+  if (dSummitGem < dBest) { dBest = dSummitGem; mat = float(PART_CRYSTAL); }
+
+  return vec2(dBest, mat);
+}
+
+// ============================================================================
+// SHOT 3 (shotId == 2): "THE FLOODED CANYON" — Detail-Maxed Art-Deco Megacity Dive
+// ============================================================================
+vec3 bendCanyon(vec3 p) {
+  float dz = max(0.0, -p.z - 2.0);
+  p.y -= 0.0105 * dz * dz;
+  return p;
+}
+
+vec2 mapShot2(vec3 p) {
+  vec3 q = bendCanyon(p);
+  float waterY = -1.75;
+  float dBest = q.y - waterY;
+  float mat = float(PART_OCEAN);
+
+  float spacing = 7.5;
+  float zScroll = q.z - u5.w * 11.0;
+  float zCell = mod(zScroll + 0.5 * spacing, spacing) - 0.5 * spacing;
+  float ax = abs(q.x);
+
+  // Tiered stepped megacity towers with carved vertical buttress ribs & cornice ledges!
+  float dWallA = sdBox(vec3(ax - 4.7, q.y - 2.4, zCell), vec3(0.88, 4.65, 1.38)) - 0.04;
+  float dRibA  = sdBox(vec3(ax - 3.85, q.y - 2.0, mod(zScroll + 1.875, 3.75) - 1.875), vec3(0.18, 4.2, 0.24)) - 0.02;
+  float dWallB = sdBox(vec3(ax - 5.6, q.y - 5.4, zCell), vec3(1.15, 6.4, 1.90)) - 0.05;
+  float dCurb  = sdBox(vec3(ax - 3.25, q.y - (waterY + 0.16), zCell), vec3(0.18, 0.18, spacing * 0.5)) - 0.02;
+  float dBoll  = sdBox(vec3(ax - 3.16, q.y - (waterY + 0.38), mod(zScroll + 1.875, 3.75) - 1.875), vec3(0.07, 0.18, 0.07)) - 0.01;
+
+  // Spanning arched viaduct bridge + upper diagonal truss struts & glowing transit cable!
+  float zArch = mod(zScroll + spacing, spacing * 2.0) - spacing;
+  float dBridgeBeam = sdBox(vec3(q.x, q.y - 4.75, zArch), vec3(4.9, 0.46, 0.68)) - 0.03;
+  float dBridgeCut = length(vec2(q.x * 0.68, q.y - 2.38)) - 2.68;
+  float dArch = max(max(dBridgeBeam, -dBridgeCut), q.z + 1.5);
+  float dCable = length(vec2(q.y - (3.85 - 0.04 * q.x * q.x), zArch)) - 0.035;
+  dCable = max(dCable, q.z + 1.5);
+
+  float dStruc = min(min(min(dWallA, dRibA), dWallB), min(min(dCurb, dBoll), dArch));
+  if (dStruc < dBest) { dBest = dStruc; mat = float(PART_MONOLITH); }
+  if (dCable < dBest) { dBest = dCable; mat = float(PART_TRIM); }
+
+  float dFall = sdBox(vec3(ax - 3.62, q.y - 1.2, mod(zScroll + 3.75, spacing) - 3.75), vec3(0.13, 3.3, 0.45));
+  if (dFall < dBest) { dBest = dFall; mat = float(PART_WATERFALL); }
+
+  return vec2(dBest, mat);
+}
+
+// ============================================================================
+// SHOT 4 (shotId == 3): "UPWARD OCEAN" — Braided Waterfalls + Sacred Astrolabe Reliquary + Shards
+// ============================================================================
+vec2 mapShot3(vec3 p) {
+  float t = u4.w;
+  float dBest = p.y - (-2.2);
+  float mat = float(PART_OCEAN);
+
+  // Braided, fluted upward-pouring waterfall columns (looks like Hokusai/Moebius in Copperplate mode!)
+  float zScroll = p.z - u5.w * 4.2;
+  vec2 wfCell = vec2(7.6, 8.2);
+  vec2 wfId = floor(vec2(p.x, zScroll) / wfCell);
+  vec2 wfQ = mod(vec2(p.x, zScroll), wfCell) - 0.5 * wfCell;
+  if (abs(p.x) > 2.5 && p.z < -2.2) {
+    float rnd = hash21(wfId + 9.2);
+    float angW = atan(wfQ.y, wfQ.x);
+    float braid = 0.065 * sin(angW * 5.0 + p.y * 1.8 - t * 4.2);
+    float rad = 0.42 + 0.28 * rnd + braid + 0.06 * sin(p.y * 1.4 - t * 4.5 + rnd * 10.0);
+    float dCol = length(wfQ) - rad;
+    if (dCol < dBest) { dBest = dCol; mat = float(PART_WATERFALL); }
+  }
+
+  // Stepped floating basalt monolith shards + secondary micro-rubble layer (strictly cell-bounded!)
+  vec3 sc = vec3(6.4, 5.8, 6.8);
+  vec3 ps = p - vec3(0.0, t * 0.42, 0.0);
+  vec3 id = floor(ps / sc);
+  vec3 q = mod(ps, sc) - 0.5 * sc;
+  vec3 rnd = hash33(id + 27.4);
+  if (p.z < -3.5 && p.y > -1.0 && abs(p.x) > 1.7 && rnd.x > 0.38) {
+    vec3 qs = q - (rnd - 0.5) * sc * 0.24;
+    qs.xz *= rot2(t * 0.30 + rnd.y * TAU);
+    qs.xy *= rot2(t * 0.20 + rnd.z * TAU);
+    float dMain = sdBox(qs, vec3(0.24 + 0.16 * rnd.y, 0.68 + 0.42 * rnd.z, 0.22 + 0.15 * rnd.x)) - 0.025;
+    float dStep = sdBox(qs - vec3(0.0, 0.45, 0.0), vec3(0.14, 0.35, 0.14)) - 0.015;
+    float dShard = min(dMain, dStep);
+    if (dShard < dBest) { dBest = dShard; mat = float(PART_MONOLITH); }
+  }
+
+  // Hero Sacred Astrolabe Reliquary floating dead center at (0, 2.0, -10.2)!
+  vec3 qh = p - vec3(0.0, 2.0 + 0.20 * sin(t * 0.8), -10.2);
+  vec3 qc = qh;
+  qc.xz *= rot2(t * 0.55);
+  qc.xy *= rot2(t * 0.35);
+  float dCore = max(sdOcta(qc, 1.05 + 0.06 * clamp(u1.z, 0.0, 1.5)), sdBox(qc, vec3(0.80, 0.80, 0.80))) - 0.02;
+
+  // Two counter-rotating carved meridian astrolabe rings hugging the faceted crystal core!
+  vec3 qr1 = qh;
+  qr1.xz *= rot2(sin(t * 0.5) * 0.42);
+  qr1.yz *= rot2(0.32);
+  float tick1 = 0.008 * smoothstep(0.75, 0.98, cos(atan(qr1.y, qr1.x) * 48.0));
+  float dRing1 = sdBevelRingXY(qr1, 1.52, 0.085, 0.065) + tick1;
+
+  vec3 qr2 = qh;
+  qr2.xz *= rot2(-t * 0.72);
+  qr2.xy *= rot2(t * 0.38);
+  float dRing2 = sdBevelRingXY(qr2, 1.24, 0.052, 0.042);
+
+  if (dCore < dBest) { dBest = dCore; mat = float(PART_CRYSTAL); }
+  if (min(dRing1, dRing2) < dBest) { dBest = min(dRing1, dRing2); mat = float(PART_TRIM); }
+
+  return vec2(dBest, mat);
+}
+
+// ============================================================================
+// SHOT 5 (shotId == 4): "BEYOND THE EVENT HORIZON" — Detail-Maxed 4 Drum-Locked Sub-Cuts!
+// ============================================================================
+vec2 mapShot4(vec3 p, int subCut) {
+  float t = u4.w;
+  float kick = clamp(u1.z, 0.0, 1.5);
+  float dBest = 1e5;
+  float mat = float(PART_SKY);
+
+  if (subCut == 0 || subCut == 3) {
+    // 5A & 5D: Carved 48-tick Beveled Astrolabe Wormhole Rings + Dual Metallic Conduits + Tumbling Prisms!
+    float zScroll = p.z - u5.w * (subCut == 3 ? 22.0 : 15.0);
+    vec3 q = p;
+    q.xy *= rot2(p.z * 0.085 + u5.w * 0.35);
+    float spacing = subCut == 3 ? 4.2 : 5.4;
+    float zCell = mod(zScroll + 0.5 * spacing, spacing) - 0.5 * spacing;
+    float ringR = (subCut == 3 ? 3.2 : 3.7) + 0.25 * sin(zScroll * 0.22) + 0.14 * kick;
+    float ang = atan(q.y, q.x);
+    float notch = 0.014 * smoothstep(0.75, 0.98, cos(ang * 48.0));
+    float dRing = sdBevelRingXY(vec3(q.x, q.y, zCell), ringR, subCut == 3 ? 0.12 : 0.18, 0.15) + notch;
+    float dTrim = sdTorusXY(vec3(q.x, q.y, zCell), vec2(ringR - 0.22, 0.032));
+
+    float sec8 = TAU / 8.0;
+    float a8 = mod(ang + 0.5 * sec8, sec8) - 0.5 * sec8;
+    vec3 qShard = vec3(length(q.xy) * cos(a8) - (ringR - 0.62), length(q.xy) * sin(a8), zCell);
+    qShard.xz *= rot2(t * 0.95);
+    qShard.xy *= rot2(t * 0.55);
+    float dShard = max(sdOcta(qShard, 0.40 + 0.08 * kick), sdBox(qShard, vec3(0.30, 0.30, 0.30))) - 0.01;
+
+    if (dRing < dBest) { dBest = dRing; mat = float(PART_MONOLITH); }
+    if (dTrim < dBest) { dBest = dTrim; mat = float(PART_TRIM); }
+    if (dShard < dBest) { dBest = dShard; mat = float(PART_CRYSTAL); }
+  } else if (subCut == 1) {
+    // 5B: Wide Orbital Gargantua Shockwave — Carved 48-Tick Armillary Halo + Stepped Cathedral Spires + Crystal Moonlets!
+    vec3 q = p - vec3(0.0, 0.2, -16.5);
+    vec3 q1 = q;
+    q1.xy *= rot2(0.24);
+    q1.yz *= rot2(1.16);
+    float ang1 = atan(q1.y, q1.x) + u5.z * 0.45;
+    float tick = 0.012 * smoothstep(0.75, 0.98, cos(ang1 * 48.0));
+    float r1 = sdBevelRingXY(q1, 4.45 + 0.18 * kick, 0.12, 0.09) + tick;
+    float r1Trim = sdTorusXY(q1, vec2(4.65 + 0.18 * kick, 0.030));
+
+    // Stepped Art-Deco cathedral spires anchored around the orbital halo!
+    float sec12 = TAU / 12.0;
+    float a12 = mod(ang1 + 0.5 * sec12, sec12) - 0.5 * sec12;
+    vec3 qm = vec3(length(q1.xy) * cos(a12) - 4.45, length(q1.xy) * sin(a12), q1.z);
+    float dMegBase = sdBox(qm, vec3(0.22, 0.48, 0.22)) - 0.02;
+    float dMegSpire = sdBox(qm - vec3(0.0, 0.0, 0.24), vec3(0.11, 0.26, 0.28)) - 0.015;
+    float dMeg = min(dMegBase, dMegSpire);
+
+    // Secondary counter-tilted crystalline orbit + 6 diamond moonlets!
+    vec3 q2 = q;
+    q2.xy *= rot2(-0.32);
+    q2.yz *= rot2(1.02);
+    float r2 = sdBevelRingXY(q2, 3.52, 0.068, 0.052);
+    float a6 = mod(atan(q2.y, q2.x) - u5.z * 0.75 + PI / 6.0, PI / 3.0) - PI / 6.0;
+    vec3 qMoon = vec3(length(q2.xy) * cos(a6) - 3.52, length(q2.xy) * sin(a6), q2.z);
+    float dMoon = sdOcta(qMoon, 0.22);
+
+    dBest = min(r1, dMeg);
+    mat = float(PART_MONOLITH);
+    if (r1Trim < dBest) { dBest = r1Trim; mat = float(PART_TRIM); }
+    if (min(r2, dMoon) < dBest) { dBest = min(r2, dMoon); mat = float(PART_CRYSTAL); }
+  } else {
+    // 5C: Macro Crystal Prism Skim — Multi-Cut Diamond Reliquary + Fine Metallic Frame + Micro-Prism Cloud!
+    vec3 q = p - vec3(0.0, 0.05, -4.8);
+    q.xz *= rot2(u5.z * 0.82 + 0.5);
+    q.xy *= rot2(u5.z * 0.42 + 0.3);
+    // Intricate 14-facet truncated cuboctahedron diamond cut!
+    float dOct = sdOcta(q, 1.54 + 0.07 * kick);
+    float dBox = sdBox(q, vec3(1.14, 1.14, 1.14));
+    float dHero = max(dOct, dBox) - 0.02;
+    // Sleek golden equatorial gimbal cage orbiting millimeter-close around the giant diamond!
+    float dCageA = sdBevelRingXY(q, 1.38, 0.030, 0.025);
+    float dCageB = sdBevelRingXY(q.yzx, 1.38, 0.030, 0.025);
+    dBest = dHero;
+    mat = float(PART_CRYSTAL);
+    if (min(dCageA, dCageB) < dBest) { dBest = min(dCageA, dCageB); mat = float(PART_TRIM); }
+
+    // Orbiting multi-tier micro-prism shard cloud
+    vec3 q2 = p - vec3(0.0, 0.05, -4.8);
+    q2.xz *= rot2(-u5.z * 1.15);
+    float a8 = mod(atan(q2.y, q2.x) + PI / 8.0, PI / 4.0) - PI / 8.0;
+    vec3 qs = vec3(length(q2.xy) * cos(a8) - 2.18, length(q2.xy) * sin(a8), q2.z);
+    qs.yz *= rot2(t * 1.4);
+    float dOrb = sdOcta(qs, 0.22);
+    if (dOrb < dBest) { dBest = dOrb; mat = float(PART_CRYSTAL); }
+  }
+  return vec2(dBest, mat);
+}
+
+// ============================================================================
+// SHOT 6 (shotId == 5): "HORIZON STILLNESS" — Fluted Cathedral Silhouette & Summit Ring at Dawn
+// ============================================================================
+vec2 mapShot5(vec3 p) {
+  float dBest = p.y - (-0.5);
+  float mat = float(PART_OCEAN);
+  vec3 pm = p - vec3(0.0, 2.2, -22.0);
+  float taper = clamp(1.0 - (pm.y + 2.5) * 0.06, 0.42, 1.1);
+  float dPlinth = sdBox(pm - vec3(0.0, -2.1, 0.0), vec3(2.2, 0.8, 1.3)) - 0.05;
+  float dShaft = sdBox(vec3(pm.x / taper, pm.y, pm.z / taper), vec3(1.0, 4.2, 0.78)) * taper - 0.04;
+  float dSplit = sdBox(pm - vec3(0.0, 2.4, 0.0), vec3(0.22, 2.5, 1.2));
+  float dMono = max(min(dPlinth, dShaft), -dSplit);
+  if (dMono < dBest) { dBest = dMono; mat = float(PART_MONOLITH); }
+  vec3 qr = pm - vec3(0.0, 3.2, 0.0);
+  qr.xz *= rot2(u5.z * 0.35);
+  float dRing = sdBevelRingXY(qr, 0.52, 0.03, 0.025);
+  if (dRing < dBest) { dBest = dRing; mat = float(PART_TRIM); }
+  return vec2(dBest, mat);
+}
+
+vec2 mapActiveShot(vec3 p, int shotId, int subCut) {
+  if (shotId == 0) return mapShot0(p);
+  if (shotId == 1) return mapShot1(p);
+  if (shotId == 2) return mapShot2(p);
+  if (shotId == 3) return mapShot3(p);
+  if (shotId == 4) return mapShot4(p, subCut);
+  return mapShot5(p);
+}
+
+vec3 calcNormalShot(vec3 p, int shotId, int subCut) {
+  const float e = 0.0028;
+  vec2 h = vec2(e, -e);
+  return normalize(
+    h.xyy * mapActiveShot(p + h.xyy, shotId, subCut).x +
+    h.yyx * mapActiveShot(p + h.yyx, shotId, subCut).x +
+    h.yxy * mapActiveShot(p + h.yxy, shotId, subCut).x +
+    h.xxx * mapActiveShot(p + h.xxx, shotId, subCut).x
+  );
+}
+
+// Shot-specific sky & true relativistic Gargantua backdrop with magnetic solar corona streamers!
+vec3 evalShotBackdrop(vec3 ro, vec3 rd, int shotId, int subCut, out float bhAlpha) {
+  bhAlpha = 0.0;
+  if (shotId == 0) {
+    vec3 col = evalStarSky(rd, 0.65, true);
+    vec3 ecDir = normalize(vec3(0.0, 0.14, -1.0));
+    vec3 diff = rd - ecDir;
+    float dAng = length(diff);
+    float ang = atan(diff.y, diff.x);
+    // Wispy magnetic solar corona streamers flaring softly off the golden eclipse ring!
+    float corona = fbm2(vec2(ang * 4.5 + u4.w * 0.08, dAng * 10.0 - u4.w * 0.18));
+    float shadowCore = smoothstep(0.142, 0.122, dAng);
+    float ring = exp(-abs(dAng - 0.142) * 85.0) * smoothstep(-0.02, 0.06, rd.y);
+    float halo = exp(-dAng * 8.2) * (0.65 + 0.70 * corona) * smoothstep(-0.02, 0.08, rd.y);
+    col = mix(col, vec3(0.002, 0.003, 0.008), shadowCore * 0.94);
+    col += accentWarm() * halo * 0.42 + accentGold() * ring * 1.60;
+    return col;
+  }
+  if (shotId == 1) {
+    return evalGargantua(ro, rd, vec3(0.0, 10.2, -34.0), 1.48, 0.14, u5.z * 0.55, 0.06, bhAlpha);
+  }
+  if (shotId == 2) {
+    return evalGargantua(ro, rd, vec3(0.0, 14.5, -38.0), 1.65, 0.18, u5.z * 0.65, 0.65, bhAlpha);
+  }
+  if (shotId == 3) {
+    return evalGargantua(ro, rd, vec3(0.0, 11.8, -32.0), 1.55, -0.18, u5.z * 0.55, 0.55, bhAlpha);
+  }
+  if (shotId == 4) {
+    if (subCut == 0 || subCut == 3) {
+      vec3 col = evalStarSky(rd, 0.40, false);
+      float ang = atan(rd.y, rd.x);
+      float r = length(rd.xy);
+      float swirl1 = fbm2(vec2(ang * 2.5 + r * 7.5 - u5.w * 2.2, r * 6.5 - u5.w * 3.2));
+      float swirl2 = fbm2(vec2(ang * 5.0 - r * 6.0 + u5.w * 1.7, r * 11.0 - u5.w * 4.2));
+      float band = smoothstep(0.32, 0.84, swirl1) * exp(-abs(r - 0.34) * 4.8);
+      float streak = smoothstep(0.38, 0.86, swirl2) * exp(-abs(r - 0.22) * 5.5);
+      vec3 c1 = mix(accentFire(), accentGold(), swirl2);
+      vec3 c2 = accentCyan();
+      col += c1 * band * (1.28 + 0.52 * clamp(u1.z, 0.0, 1.5));
+      col += c2 * streak * (1.02 + 0.48 * clamp(u2.w, 0.0, 1.0));
+      float core = exp(-r * (subCut == 3 ? 6.2 : 10.2));
+      col += mix(accentGold(), vec3(0.92, 0.98, 1.0), 0.45) * core * (1.48 + 0.52 * clamp(u1.z, 0.0, 1.5));
+      return col;
+    }
+    if (subCut == 1) {
+      // 5B: Complete Gargantua + pulsing translucent gravitational shockwave ripple ring!
+      vec3 col = evalGargantua(ro, rd, vec3(0.0, 0.2, -16.5), 0.96, 0.16, u5.z * 0.95, 0.28, bhAlpha);
+      vec3 toBh = normalize(vec3(0.0, 0.2, -16.5) - ro);
+      float aShock = length(rd - toBh);
+      float shockR = 0.22 + 0.16 * fract(u4.w * 0.55);
+      float shockWave = exp(-abs(aShock - shockR) * 75.0) * (1.0 - fract(u4.w * 0.55));
+      col += mix(accentCyan(), accentGold(), 0.45) * shockWave * (0.85 + 0.65 * clamp(u1.z, 0.0, 1.5));
+      return col;
+    }
+    return evalGargantua(ro, rd, vec3(0.35, 0.2, -18.0), 1.55, 0.16, u5.z * 0.85, 0.38, bhAlpha);
+  }
+  vec3 col = evalStarSky(rd, 0.95, true);
+  vec3 ecDir = normalize(vec3(0.0, 0.19, -1.0));
+  vec3 diff = rd - ecDir;
+  float dAng = length(diff);
+  float corona = fbm2(vec2(atan(diff.y, diff.x) * 4.0, dAng * 12.0));
+  float discShadow = smoothstep(0.115, 0.105, dAng);
+  float crescent = exp(-abs(dAng - 0.115) * 95.0) * smoothstep(-0.08, 0.06, rd.y - ecDir.y);
+  col = mix(col, vec3(0.002, 0.003, 0.008), discShadow * 0.94);
+  col += accentGold() * crescent * 1.65 + accentWarm() * exp(-dAng * 7.2) * (0.32 + 0.28 * corona);
+  return col;
+}
+
+// Atmospheric drifting micro-sparks / gravity mist / high-speed rain streaks
+vec3 evalAtmosphericParticles(vec2 uv, int shotId, float tPhase, float cyanMix) {
+  vec3 acc = vec3(0.0);
+  if (shotId == 2) {
+    // High-speed slanted rain streaks whipping past during the Flooded Canyon flight dive!
+    vec2 rp = uv * vec2(32.0, 7.5) + vec2(0.0, -tPhase * 9.5);
+    vec2 id = floor(rp);
+    vec2 gv = fract(rp) - 0.5;
+    float rnd = hash21(id + 11.4);
+    if (rnd > 0.82) {
+      float streak = exp(-abs(gv.x) * 42.0) * smoothstep(0.45, 0.0, abs(gv.y));
+      acc += mix(accentCyan(), vec3(0.85, 0.96, 1.0), 0.5) * streak * 0.32;
+    }
+    return acc;
+  }
+  // Delicate 3D bokeh stardust / rising golden gravity embers (Shots 1, 2, 5, 6)
+  for (int layer = 0; layer < 2; ++layer) {
+    float sc = (layer == 0) ? 10.0 : 18.0;
+    float dirY = (shotId == 0) ? -tPhase * 0.55 : -tPhase * (0.45 + 0.4 * float(layer));
+    vec2 p = uv * sc + vec2(sin(tPhase * 0.35 + float(layer) * 2.1) * 0.5, dirY);
+    vec2 id = floor(p);
+    vec2 gv = fract(p) - 0.5;
+    vec2 rnd = hash22(id + float(layer) * 71.3);
+    if (rnd.x > 0.86) {
+      vec2 pos = (rnd - 0.5) * 0.65;
+      float d = length(gv - pos);
+      float bokeh = exp(-d * d * (layer == 0 ? 125.0 : 230.0));
+      float flicker = 0.55 + 0.45 * sin(u4.w * 4.5 + rnd.y * 40.0);
+      vec3 c = mix(accentGold(), accentCyan(), cyanMix * rnd.y);
+      acc += c * bokeh * flicker * (layer == 0 ? 0.48 : 0.30);
+    }
+  }
+  return acc;
+}
+
+vec3 acesFilmic(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+uint packRgba8(vec3 srgb, uint alphaByte) {
+  uint r = uint(clamp(srgb.r, 0.0, 1.0) * 255.0 + 0.5);
+  uint g = uint(clamp(srgb.g, 0.0, 1.0) * 255.0 + 0.5);
+  uint b = uint(clamp(srgb.b, 0.0, 1.0) * 255.0 + 0.5);
+  return (alphaByte << 24) | (b << 16) | (g << 8) | r;
+}
+
+void main() {
+  uint width = uint(max(u0.x, 1.0));
+  uint height = uint(max(u0.y, 1.0));
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  if (gid.x >= width || gid.y >= height) return;
+
+  uint idx = gid.y * width + gid.x;
+  vec2 res = vec2(float(width), float(height));
+  vec2 uv = vec2(
+    (float(gid.x) + 0.5 - 0.5 * res.x) / res.y,
+    -(float(gid.y) + 0.5 - 0.5 * res.y) / res.y
+  );
+
+  int shotId = int(u4.x + 0.5);
+  int subCut = int(u4.y + 0.5);
+  float sp = clamp(u2.y, 0.0, 1.0);
+  float roll = u6.x;
+  float kick = clamp(u1.z, 0.0, 1.5);
+  float snare = clamp(u2.w, 0.0, 1.0);
+  float cyanMix = clamp(u4.z, 0.0, 1.0);
+
+  vec2 uvRot = uv;
+  if (abs(roll) > 0.0001) uvRot *= rot2(roll);
+
+  vec3 camPos = vec3(0.0, 0.5, 2.0);
+  vec3 camTarget = vec3(0.0, 0.5, -10.0);
+  float focal = 1.15 * max(u3.z, 0.5);
+
+  if (shotId == 0) {
+    camPos = vec3(sin(sp * 1.4) * 0.35, 0.24 + 0.42 * sp, 1.6 - sp * 1.8);
+    camTarget = vec3(0.0, 0.65 + 0.55 * sp, -12.0);
+    focal = 1.32;
+  } else if (shotId == 1) {
+    camPos = vec3(mix(-0.7, 0.9, sp), mix(0.85, 2.2, sp), mix(-1.2, 4.6, sp));
+    camTarget = vec3(0.0, mix(2.4, 5.8, sp), -18.0);
+    focal = 1.04;
+  } else if (shotId == 2) {
+    camPos = vec3(sin(sp * TAU * 0.75) * 0.95, 0.65 + 0.35 * sin(sp * PI), 1.2);
+    camTarget = vec3(sin(sp * TAU * 0.75) * 0.35, 1.65 + 0.55 * sp, -12.0);
+    focal = 1.06;
+  } else if (shotId == 3) {
+    camPos = vec3(sin(sp * 2.2) * 0.80, 0.55 + 1.1 * sp, 1.8 - sp * 1.4);
+    camTarget = vec3(0.0, 2.3 + 1.4 * sp, -12.0);
+    focal = 1.04;
+  } else if (shotId == 4) {
+    if (subCut == 0 || subCut == 3) {
+      camPos = vec3(sin(u4.w * 1.6) * 0.45, cos(u4.w * 1.3) * 0.35, 2.0);
+      camTarget = vec3(0.0, 0.0, -14.0);
+      focal = 0.92 + 0.08 * kick;
+    } else if (subCut == 1) {
+      float ang = -0.35 + sp * 0.70;
+      camPos = vec3(sin(ang) * 4.5, 2.2 + 0.6 * cos(ang), 2.8);
+      camTarget = vec3(0.0, 0.2, -16.5);
+      focal = 0.96;
+    } else {
+      camPos = vec3(mix(-0.9, 0.85, sp), mix(-0.25, 0.35, sp), 0.25);
+      camTarget = vec3(0.0, 0.05, -4.8);
+      focal = 1.28;
+    }
+  } else {
+    camPos = vec3(0.0, 0.65 + 0.15 * sp, 2.0);
+    camTarget = vec3(0.0, 2.1, -22.0);
+    focal = 1.18;
+  }
+
+  vec3 camFwd = normalize(camTarget - camPos);
+  vec3 camRight = normalize(cross(camFwd, vec3(0.0, 1.0, 0.0)));
+  vec3 camUp = cross(camRight, camFwd);
+  vec3 rd = normalize(camFwd * focal + camRight * uvRot.x + camUp * uvRot.y);
+
+  float t = 0.0;
+  uint hitId = PART_SKY;
+  const float maxDist = 48.0;
+  for (int i = 0; i < 92; ++i) {
+    vec3 p = camPos + rd * t;
+    vec2 m = mapActiveShot(p, shotId, subCut);
+    if (m.x < 0.0022) {
+      hitId = uint(m.y + 0.5);
+      break;
+    }
+    t += m.x * 0.76;
+    if (t > maxDist) {
+      t = maxDist;
+      break;
+    }
+  }
+
+  vec3 outColor = vec3(0.0);
+  vec3 outNormalWorld = -camFwd;
+  float linearDepth = t;
+  float bhAlpha = 0.0;
+
+  if (hitId == PART_SKY) {
+    outColor = evalShotBackdrop(camPos, rd, shotId, subCut, bhAlpha);
+    if (bhAlpha > 0.5) hitId = PART_ECLIPSE;
+    linearDepth = 48.0;
+  } else {
+    vec3 hitPos = camPos + rd * t;
+    vec3 keyLightDir = normalize(vec3(0.15, 0.55, -0.82));
+    vec3 keyCol = mix(accentWarm(), accentCyan(), cyanMix * 0.65);
+
+    if (hitId == PART_OCEAN) {
+      float waveAmp = (shotId == 5) ? 0.045 : clamp(u5.x, 0.06, 0.22);
+      vec3 qW = (shotId == 2) ? bendCanyon(hitPos) : hitPos;
+      vec2 waveCoord = vec2(qW.x, qW.z - u5.w * (shotId == 2 ? 9.5 : 1.2));
+      float crest = 0.0;
+      vec3 wn = evalOceanNormal(waveCoord, u4.w, waveAmp, crest);
+      if (shotId == 2) {
+        float dz = max(0.0, -hitPos.z - 2.0);
+        wn = normalize(vec3(wn.x, 1.0, 0.021 * dz + wn.z));
+      }
+      outNormalWorld = wn;
+      vec3 reflDir = reflect(rd, wn);
+      reflDir.y = max(reflDir.y, 0.015);
+      float fres = mix(0.11, 0.92, pow(1.0 - max(dot(-rd, wn), 0.0), 4.0));
+      float rBh = 0.0;
+      vec3 reflSky = evalShotBackdrop(hitPos + wn * 0.06, reflDir, shotId, subCut, rBh);
+      if (shotId == 1) {
+        vec3 toBh = normalize(vec3(0.0, 10.2, -34.0) - hitPos);
+        float glint = pow(max(dot(reflDir, toBh), 0.0), 22.0);
+        reflSky += accentGold() * glint * 1.6 + accentWarm() * pow(max(dot(reflDir, toBh), 0.0), 4.5) * 0.28;
+        // Foamy churning ocean surf mist crashing around the submerged monolith plinth & basalt reefs!
+        float surfDist = length(vec2(hitPos.x * 0.65, hitPos.z + 15.5));
+        float surfFoam = smoothstep(3.8, 1.6, surfDist) * smoothstep(0.45, 0.85, fbm2(hitPos.xz * 2.4 + u4.w * 0.4));
+        reflSky += vec3(0.95, 0.82, 0.62) * surfFoam * 0.72;
+      }
+      vec3 deepSea = mix(vec3(0.002, 0.005, 0.012), vec3(0.003, 0.006, 0.015), cyanMix);
+      outColor = deepSea + reflSky * fres * 0.92 + keyCol * crest * 0.14;
+
+      if (shotId == 2) {
+        float zM = qW.z - u5.w * 11.0;
+        float rail = smoothstep(0.08, 0.018, abs(abs(qW.x) - 3.05));
+        float chevZ = fract((zM + abs(qW.x) * 0.95) / 3.8) - 0.5;
+        float chev = smoothstep(0.05, 0.012, abs(chevZ) * 3.8) * smoothstep(1.1, 0.7, abs(qW.x)) * step(0.15, abs(qW.x));
+        // Waterfall splash foam along canyon edges!
+        float edgeSplash = smoothstep(2.6, 3.3, abs(qW.x)) * smoothstep(0.42, 0.85, fbm2(vec2(qW.x * 3.0, zM * 1.4)));
+        float df = exp(-max(0.0, -hitPos.z) * 0.026);
+        outColor += (accentCyan() * (rail * (1.45 + 0.65 * kick) + edgeSplash * 0.75) + accentWarm() * chev * (0.78 + 0.5 * clamp(u1.w, 0.0, 1.5))) * df;
+      }
+    } else if (hitId == PART_CRYSTAL) {
+      vec3 nr = calcNormalShot(hitPos, shotId, subCut);
+      outNormalWorld = nr;
+      float disp = clamp(u2.z, 0.6, 2.2);
+      vec3 dR = refract(rd, nr, 1.0 / (1.50 - 0.068 * disp));
+      vec3 dG = refract(rd, nr, 1.0 / 1.50);
+      vec3 dB = refract(rd, nr, 1.0 / (1.50 + 0.078 * disp));
+      if (dot(dR, dR) < 0.001) dR = reflect(rd, nr);
+      if (dot(dG, dG) < 0.001) dG = reflect(rd, nr);
+      if (dot(dB, dB) < 0.001) dB = reflect(rd, nr);
+      float dummy = 0.0;
+      float cR = evalShotBackdrop(hitPos, normalize(dR), shotId, subCut, dummy).r;
+      float cG = evalShotBackdrop(hitPos, normalize(dG), shotId, subCut, dummy).g;
+      float cB = evalShotBackdrop(hitPos, normalize(dB), shotId, subCut, dummy).b;
+      vec3 refr = vec3(cR, cG, cB) * 1.48;
+      vec3 refl = evalShotBackdrop(hitPos, reflect(rd, nr), shotId, subCut, dummy);
+      float fres = mix(0.16, 0.96, pow(1.0 - max(dot(-rd, nr), 0.0), 3.0));
+      float spec = pow(max(dot(reflect(-keyLightDir, nr), -rd), 0.0), 68.0);
+      outColor = mix(refr, refl, fres) + keyCol * fres * 0.45 + vec3(1.0, 0.97, 0.92) * spec * 2.3;
+      // Glowing geometric internal golden energy vein inside the Macro Diamond Reliquary (Shot 5C)!
+      if (shotId == 4 && subCut == 2) {
+        vec3 ql = hitPos - vec3(0.0, 0.05, -4.8);
+        ql.xz *= rot2(u5.z * 0.82 + 0.5);
+        ql.xy *= rot2(u5.z * 0.42 + 0.3);
+        float vein = smoothstep(0.045, 0.012, min(abs(ql.y), abs(ql.x)));
+        outColor += accentGold() * vein * (0.75 + 0.55 * kick);
+      }
+    } else if (hitId == PART_TRIM) {
+      // Precision brushed brass / polished chrome astrolabe rings, summit meridian & canyon transit cables
+      vec3 nt = calcNormalShot(hitPos, shotId, subCut);
+      outNormalWorld = nt;
+      vec3 hDir = normalize(keyLightDir - rd);
+      float specM = pow(max(dot(nt, hDir), 0.0), 60.0);
+      float fres = pow(1.0 - max(dot(-rd, nt), 0.0), 3.0);
+      vec3 metalBase = mix(accentGold(), vec3(0.76, 0.92, 1.0), cyanMix * 0.55);
+      outColor = metalBase * 0.34 + vec3(1.0, 0.97, 0.92) * specM * 2.1 + keyCol * fres * 0.95;
+    } else if (hitId == PART_WATERFALL) {
+      vec3 nw = calcNormalShot(hitPos, shotId, subCut);
+      outNormalWorld = nw;
+      float flowDir = (shotId == 3) ? -1.0 : 1.0;
+      float foam = fbm2(vec2(hitPos.x * 2.6 + hitPos.z * 1.4, hitPos.y * 2.0 + flowDir * u4.w * 4.8));
+      float strand = smoothstep(0.4, 0.9, sin(hitPos.x * 16.0 + hitPos.z * 12.0 + foam * 5.0));
+      float fres = pow(1.0 - max(dot(-rd, nw), 0.0), 2.2);
+      vec3 waterBase = mix(vec3(0.03, 0.16, 0.34), accentCyan(), smoothstep(0.32, 0.80, foam));
+      outColor = waterBase * (0.62 + 0.55 * fres) + vec3(0.94, 0.98, 1.0) * (smoothstep(0.60, 0.90, foam) + strand * 0.30) * (0.95 + 0.4 * kick);
+    } else {
+      // PART_MONOLITH: Detail-maxed volcanic black-obsidian mega-architecture!
+      vec3 nm = calcNormalShot(hitPos, shotId, subCut);
+      outNormalWorld = nm;
+      float diff = max(dot(nm, keyLightDir), 0.0);
+      float spec = pow(max(dot(reflect(-keyLightDir, nm), -rd), 0.0), 46.0);
+      float rim = pow(1.0 - max(dot(-rd, nm), 0.0), 3.4);
+      vec3 baseObs = vec3(0.004, 0.006, 0.011) + keyCol * (diff * 0.18 + spec * 0.78) + mix(accentGold(), accentCyan(), cyanMix) * rim * 0.46;
+
+      if (shotId == 1 || shotId == 5) {
+        // Fine engraved Art-Deco golden architectural channels, gallery slits & cornice tiers on the Ocean Cathedral!
+        float vLine = smoothstep(0.038, 0.008, abs(abs(hitPos.x) - 0.36)) * step(hitPos.y, 5.5) * step(0.1, hitPos.y);
+        float vOuter = smoothstep(0.030, 0.007, abs(abs(hitPos.x) - 1.25)) * step(hitPos.y, 2.8) * step(0.1, hitPos.y);
+        float hBand1 = smoothstep(0.032, 0.008, abs(hitPos.y - 1.55)) * step(abs(hitPos.x), 1.65);
+        float hBand2 = smoothstep(0.028, 0.007, abs(hitPos.y - 3.05)) * step(abs(hitPos.x), 1.22);
+        // Subtle recessed gallery slit micro-windows on the front face
+        float frontF = smoothstep(0.65, 0.95, abs(nm.z));
+        float slitGrid = frontF * smoothstep(0.92, 0.98, cos(hitPos.y * 14.0)) * smoothstep(0.86, 0.96, cos(hitPos.x * 16.0)) * step(abs(hitPos.x), 1.4) * step(0.4, hitPos.y) * step(hitPos.y, 3.6);
+        baseObs += accentGold() * (vLine * 1.35 + vOuter * 0.85 + hBand1 * 0.95 + hBand2 * 0.85 + slitGrid * 0.75) * (1.0 + 0.55 * kick);
+      } else if (shotId == 2) {
+        // Detail-maxed Flooded Canyon megacity windows, vertical conduits & cornice ribs!
+        vec3 qM = bendCanyon(hitPos);
+        float zSc = qM.z - u5.w * 11.0;
+        float zCell = abs(mod(zSc + 3.75, 7.5) - 3.75);
+        float vStrip = smoothstep(0.55, 0.92, abs(nm.x)) * smoothstep(0.09, 0.02, zCell) * step(qM.y, 6.2) * step(-1.4, qM.y);
+        float cornice = smoothstep(0.045, 0.012, abs(qM.y - 4.45)) + smoothstep(0.04, 0.01, abs(qM.y - 1.95));
+        // Hundreds of crisp glowing architectural micro-window bays along the towering sea-walls!
+        vec2 wCell = floor(vec2(zSc * 1.8, qM.y * 2.4));
+        vec2 wF = fract(vec2(zSc * 1.8, qM.y * 2.4));
+        float wRnd = hash21(wCell + 3.7);
+        float win = step(0.62, wRnd) * step(0.24, wF.x) * step(wF.x, 0.76) * step(0.32, wF.y) * step(wF.y, 0.68) * step(3.6, abs(qM.x));
+        vec3 winCol = mix(accentCyan(), accentWarm(), step(0.80, wRnd));
+        baseObs += accentCyan() * (vStrip * 1.45 + cornice * 0.82) * (1.0 + 0.5 * kick) + winCol * win * 0.75;
+      } else if (shotId == 3) {
+        // Engraved glowing rune seam along floating zero-gravity basalt shards
+        float seam = smoothstep(0.92, 0.99, cos(hitPos.y * 12.0));
+        baseObs += accentWarm() * seam * 0.85;
+      } else if (shotId == 4) {
+        baseObs += mix(accentGold(), accentCyan(), 0.55) * pow(rim, 1.15) * (1.30 + 0.82 * kick + 0.52 * snare);
+      }
+      outColor = baseObs;
+    }
+
+    float fog = 1.0 - exp(-0.00072 * t * t);
+    vec3 fogTone = evalStarSky(vec3(rd.x, max(rd.y, 0.08), rd.z), 1.0 - cyanMix, false) * 0.65;
+    outColor = mix(outColor, fogTone, clamp(fog * 0.68, 0.0, 0.78));
+  }
+
+  // Atmospheric drifting stardust / rain streaks / golden gravity mist
+  outColor += evalAtmosphericParticles(uv, shotId, u5.w, cyanMix) * (shotId == 3 ? 0.35 : 0.75);
+
+  // Subtle 65mm Anamorphic Horizontal Optical Flare
+  float anamAmp = clamp(u7.x, 0.0, 2.0);
+  if (anamAmp > 0.01) {
+    float flareY = (shotId == 0 || shotId == 5) ? -0.02 : (shotId == 1 ? 0.14 : (shotId == 4 && subCut == 0 ? 0.0 : 0.12));
+    float streak = exp(-abs(uvRot.y - flareY) * 140.0) * exp(-abs(uvRot.x) * 3.8);
+    float wide = exp(-abs(uvRot.y - flareY) * 36.0) * exp(-abs(uvRot.x) * 2.4) * 0.16;
+    vec3 flCol = mix(accentGold(), accentCyan(), cyanMix * 0.60);
+    outColor += flCol * (streak + wide) * anamAmp * (0.30 + 0.36 * kick + 0.28 * snare);
+  }
+
+  // Warm 35mm film halation
+  float lumaPre = dot(outColor, vec3(0.2126, 0.7152, 0.0722));
+  outColor += vec3(0.24, 0.032, 0.018) * smoothstep(1.0, 2.8, lumaPre) * 0.44;
+
+  // Shot 5 Climax fine outer-margin anime impact speedlines
+  float slMix = clamp(u6.z, 0.0, 1.0);
+  if (slMix > 0.01) {
+    float rRad = length(uv);
+    float edgeMask = smoothstep(0.38, 0.64, rRad);
+    if (edgeMask > 0.001) {
+      float aRad = atan(uv.y, uv.x);
+      float s1 = smoothstep(0.94, 0.996, cos(aRad * 54.0 + floor(u0.z * 0.5) * 1.7));
+      float s2 = smoothstep(0.95, 0.997, cos(aRad * 96.0 - u5.w * 2.6));
+      float sDark = smoothstep(0.94, 0.995, cos(aRad * 62.0 + 1.1 + floor(u0.z * 0.5) * 1.3));
+      float lineHit = clamp(s1 * 0.68 + s2 * 0.55, 0.0, 1.0) * edgeMask * slMix * (0.42 + 0.65 * kick + 0.45 * snare);
+      outColor *= (1.0 - sDark * edgeMask * slMix * 0.45);
+      outColor += mix(accentGold(), accentCyan(), cyanMix * 0.55) * lineHit * 0.56;
+    }
+  }
+
+  outColor += mix(accentGold(), accentCyan(), cyanMix) * clamp(u7.w, 0.0, 1.0) * 0.55;
+
+  // ACES Filmic tone mapping + sRGB
+  vec3 mapped = acesFilmic(outColor * max(u3.w, 0.05));
+  vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+
+  // Subtle Shadow-Zone Ben-Day micro-halftone
+  float htStr = clamp(u7.z, 0.0, 1.0);
+  if (htStr > 0.01) {
+    float lumaS = dot(srgb, vec3(0.299, 0.587, 0.114));
+    float shadowBand = smoothstep(0.02, 0.09, lumaS) * (1.0 - smoothstep(0.15, 0.30, lumaS));
+    if (shadowBand > 0.001) {
+      vec2 rotPx = vec2(gid.xy) * rot2(0.5236);
+      vec2 cell = fract(rotPx / 7.5) - 0.5;
+      float dotMask = smoothstep(0.30, 0.14, length(cell));
+      srgb = mix(srgb, srgb * (0.78 + 0.34 * dotMask), shadowBand * htStr);
+    }
+  }
+
+  vec3 nCam = normalize(vec3(
+    dot(outNormalWorld, camRight),
+    dot(outNormalWorld, camUp),
+    dot(outNormalWorld, -camFwd)
+  ));
+
+  // Shot 4A (22.50s..26.25s): Museum-Grade 3-Ink Sakugra Copperplate Engraving & Risograph Print Mode!
+  float printMix = clamp(u6.y, 0.0, 1.0);
+  if (printMix > 0.005) {
+    float lumaP = dot(srgb, vec3(0.299, 0.587, 0.114));
+    float hatchAngle = (hitId == PART_OCEAN) ? 0.65 : (0.65 + nCam.x * 0.42);
+    vec2 hp = vec2(gid.xy) * rot2(hatchAngle);
+    float h1 = smoothstep(0.18, 0.85, 0.5 + 0.5 * sin(hp.x * 0.68));
+    vec2 hp2 = vec2(gid.xy) * rot2(-0.78 + ((hitId == PART_OCEAN) ? 0.0 : nCam.y * 0.30));
+    float h2 = smoothstep(0.22, 0.85, 0.5 + 0.5 * sin(hp2.x * 0.54));
+
+    float inkDensity = 1.0 - lumaP;
+    float hatch = 1.0;
+    if (inkDensity > 0.30) hatch *= mix(1.0, h1, smoothstep(0.30, 0.60, inkDensity) * 0.82);
+    if (inkDensity > 0.60) hatch *= mix(1.0, h2, smoothstep(0.60, 0.88, inkDensity) * 0.72);
+
+    vec3 archPaper = vec3(0.968, 0.950, 0.910);
+    vec3 archInk   = vec3(0.042, 0.056, 0.140);
+    vec3 archVerm  = vec3(0.84, 0.21, 0.12);
+    vec3 archCyan  = vec3(0.12, 0.80, 0.94);
+    vec3 printCol  = mix(archInk, archPaper, clamp(lumaP * 1.28 * hatch, 0.0, 1.0));
+    if (hitId == PART_WATERFALL) {
+      printCol = mix(printCol, mix(archCyan, archPaper, smoothstep(0.55, 0.90, lumaP)), 0.72);
+    } else if (hitId == PART_TRIM) {
+      printCol = mix(printCol, archVerm, 0.82); // Sacred Astrolabe meridian rings pop in blazing vermilion!
+    } else if (hitId == PART_CRYSTAL) {
+      printCol = mix(printCol, mix(archPaper, archVerm, 0.42), 0.78);
+    } else if (hitId == PART_MONOLITH && lumaP > 0.25) {
+      printCol = mix(printCol, archVerm, 0.45);
+    } else if (hitId == PART_ECLIPSE) {
+      printCol = archInk;
+    }
+    srgb = mix(srgb, printCol, printMix);
+  }
+
+  float grain = (hash21(vec2(gid.xy) + fract(u0.z * 0.6180339) * 512.0) - 0.5) * 0.022;
+  srgb = clamp(srgb + grain, 0.0, 1.0);
+
+  uint alphaByte = (hitId == PART_SKY) ? 0u : 255u;
+  diffuseRgba[idx] = packRgba8(srgb, 255u);
+  normalRgba[idx] = packRgba8(nCam * 0.5 + 0.5, alphaByte);
+  depthOut[idx] = linearDepth;
+  partIds[idx] = hitId;
+}

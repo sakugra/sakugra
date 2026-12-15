@@ -1,0 +1,31 @@
+{
+  "id": "music.patches.supersaw_v2",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/supersaw_v2.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "music:supersaw",
+    "music:supersaw_v2",
+    "music:rave_lead",
+    "music:lead"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "polyblep",
+    "zdf_ladder",
+    "unison",
+    "mpe"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Wave M1 Flagship Synth (M1b)",
+  "module_source": "packages/sfx-foley/src/music/engine/inst/supersawV2.ts",
+  "summary": "Flagship 1..16-voice Supersaw v2: JP-8000 / linear / super_exp detune up to 100 cents, random or retrig-spread phases, per-voice HPF, mono sub, 220 Hz side-HPF width, svf2/ladder4 filter, LFO/ModRoute matrix and MPE pitchBend & timbre.",
+  "module_sha256": "a12d10c446f67f5a44eaef4d15534fbdc7f21ceb6a95e5f6c420888631cf5f47"
+}

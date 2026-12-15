@@ -1,0 +1,28 @@
+{
+  "id": "visual.environments.drafting_vault",
+  "domain": "visual",
+  "category": "environments",
+  "path": "vault/visual/environments/drafting_vault.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "env:drafting_vault",
+    "floor:checker"
+  ],
+  "tags": [
+    "ir:audio.ir.small_stone_chamber"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P3 03-autonomous-wildcard-a",
+  "exports": [
+    "p3.buildArchitecture",
+    "p3.buildFloor"
+  ],
+  "module_source": "packages/asset-vault/src/p3/architecture.ts",
+  "summary": "Stone drafting-vault stage: arch kit on a subdivided checker floor; pairs with audio.ir.small_stone_chamber.",
+  "module_sha256": "634cd4ded2a11d29fa800b0de3054add2198c8b9ad400d7db2cfc0c14ec9fe60"
+}

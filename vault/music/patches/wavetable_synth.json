@@ -1,0 +1,30 @@
+{
+  "id": "music.patches.wavetable_synth",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/wavetable_synth.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "music:wavetable",
+    "music:morph_lead",
+    "music:pad"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "mipmapped",
+    "zdf_ladder",
+    "wavefolder",
+    "mpe"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Wave M1 Flagship Synth (M1b)",
+  "module_source": "packages/sfx-foley/src/music/engine/inst/wavetable.ts",
+  "summary": "Flagship 11-octave mipmapped wavetable synth: Hermite phase interpolation, linear frame morph, bend/sync/fm/fold phase warp, ADAA wavefolder, 1..16-voice unison, ADSR/MSEG, LFO/ModRoute matrix, MPE, svf2/ladder4 filter; vaulted recipes or SHA-256 pinned external .wt/.wav banks.",
+  "module_sha256": "9e728bdd8416c9053bfd577da82657930be559a2c03ebbf4e85e2d0a27cffe44"
+}

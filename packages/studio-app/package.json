@@ -1,0 +1,39 @@
+{
+  "name": "@sakugra/studio-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./recipe-packs": "./src/recipePacks.ts",
+    "./server": "./src/server/server.ts",
+    "./mcp": "./src/mcp/index.ts",
+    "./film-runner": "./src/film/index.ts",
+    "./multi-shot": "./src/film/multiShotGrammar.ts",
+    "./studio-web": "./src/ui/studioWebIndex.ts",
+    "./cinematic-synthwave": "./src/music/cartridges/cinematicSynthwave.ts",
+    "./restraint-grammar": "./src/music/compose/restraintGrammar.ts"
+  },
+  "scripts": {
+    "sakugra": "node src/cli.ts",
+    "build": "node src/cli.ts build",
+    "serve": "node src/cli.ts serve"
+  },
+  "dependencies": {
+    "@sakugra/cinema-gpu": "workspace:*",
+    "@sakugra/cloth-sim": "workspace:*",
+    "@sakugra/contracts": "workspace:*",
+    "@sakugra/mocap-bridge": "workspace:*",
+    "@sakugra/pixel-renderer": "workspace:*",
+    "@sakugra/rig-core": "workspace:*",
+    "@sakugra/sfx-foley": "workspace:*",
+    "three": "^0.187.0",
+    "@sakugra/asset-vault": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.65.2",
+    "vite": "^8.4.1"
+  },
+  "license": "GPL-3.0-or-later"
+}

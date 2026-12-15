@@ -1,0 +1,15 @@
+{
+  "name": "@sakugra/pixel-renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./optics": "./src/optics/index.ts",
+    "./sdf": "./src/sdf/index.ts"
+  },
+  "dependencies": {
+    "@sakugra/contracts": "workspace:*"
+  },
+  "license": "GPL-3.0-or-later"
+}

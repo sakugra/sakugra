@@ -1,0 +1,19 @@
+{
+  "name": "@sakugra/asset-vault",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "dependencies": {
+    "@sakugra/cinema-gpu": "workspace:*",
+    "@sakugra/cloth-sim": "workspace:*",
+    "@sakugra/contracts": "workspace:*",
+    "@sakugra/pixel-renderer": "workspace:*",
+    "@sakugra/rig-core": "workspace:*",
+    "@sakugra/sfx-foley": "workspace:*"
+  },
+  "license": "GPL-3.0-or-later"
+}

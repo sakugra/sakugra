@@ -1,0 +1,30 @@
+{
+  "id": "visual.props.isometric_penrose_totem",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/isometric_penrose_totem.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:penrose_totem",
+    "arch:penrose_stairs"
+  ],
+  "tags": [
+    "isometric",
+    "impossible_figure",
+    "vector_poster"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Group F Style-Max Wave",
+  "exports": [
+    "p5.buildPenroseTotemSpec",
+    "p5.renderPenroseTotemGbuffer"
+  ],
+  "module_source": "packages/asset-vault/src/p5/penroseTotemKit.ts",
+  "summary": "Flat vector iso plinth with impossible 3-bar Penrose brick loop, eyeball orbs, ringed planets, vine and flaming chalice; poster + G-buffer, looping phase.",
+  "module_sha256": "df69a8a972fc3e612c1b33a063cb8b614f09c1bf284fe1b762b6ffa2e9505458"
+}

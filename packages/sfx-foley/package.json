@@ -1,0 +1,14 @@
+{
+  "name": "@sakugra/sfx-foley",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts"
+  },
+  "dependencies": {
+    "@sakugra/contracts": "workspace:*"
+  },
+  "license": "GPL-3.0-or-later"
+}

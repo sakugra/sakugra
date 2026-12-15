@@ -1,0 +1,81 @@
+{
+  "id": "music.wavetables.hyper_saw_morph",
+  "domain": "music",
+  "category": "wavetables",
+  "path": "vault/music/wavetables/hyper_saw_morph.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "wavetable:hyper_saw_morph",
+    "wavetable:hyper_saw",
+    "music:rave_lead"
+  ],
+  "tags": [
+    "harmonic_recipe",
+    "mipmapped_11_octave",
+    "radix2_ifft",
+    "48k",
+    "srave"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave M1b Flagship Synth + S-rave vault",
+  "exports": [
+    "WAVETABLE_RECIPES.hyper_saw_morph"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableRecipes.ts",
+  "summary": "Soft rounded saw -> full saw -> presence-boosted, phase-scattered hyper saw; 32 frames.",
+  "recipe": {
+    "schema": "sakugra.wavetable_recipe/1",
+    "id": "hyper_saw_morph",
+    "frames": 32,
+    "keyframes": [
+      {
+        "tilt": 1.7,
+        "even": 0.35
+      },
+      {
+        "tilt": 1,
+        "even": 1
+      },
+      {
+        "tilt": 0.9,
+        "even": 1,
+        "phaseStep": 0.37,
+        "formants": [
+          [
+            12,
+            4,
+            0.06
+          ],
+          [
+            28,
+            8,
+            0.03
+          ]
+        ]
+      },
+      {
+        "tilt": 0.78,
+        "even": 1,
+        "phaseStep": 1.1,
+        "formants": [
+          [
+            24,
+            10,
+            0.05
+          ],
+          [
+            56,
+            18,
+            0.025
+          ]
+        ]
+      }
+    ]
+  },
+  "module_sha256": "95363571dc4744ff6f3f2cfc153abd08de73de1da188f0bb26457bdf7f46b7a7"
+}

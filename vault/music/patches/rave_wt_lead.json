@@ -1,0 +1,75 @@
+{
+  "id": "music.patches.rave_wt_lead",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/rave_wt_lead.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:rave_wt_lead",
+    "music:srave",
+    "music:wavetable",
+    "music:rave_lead",
+    "music:lead"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "srave",
+    "wavetable:hyper_saw_morph",
+    "phase_warp_bend",
+    "zdf_ladder",
+    "mpe"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Wave M1b Flagship Synth + S-rave vault",
+  "exports": [
+    "SRAVE_VAULT_PATCHES.rave_wt_lead"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/wavetable.ts",
+  "summary": "S-rave wavetable lead on hyper_saw_morph: env-swept morph, bend warp, 5-voice super_exp unison, macro-gated 8th-note vibrato.",
+  "instrument": "wavetable",
+  "patch": {
+    "bank": "hyper_saw_morph",
+    "wtPos": 0.3,
+    "wtEnvAmount": 0.5,
+    "warpMode": "bend",
+    "warpAmount": 0.2,
+    "voices": 5,
+    "detuneCents": 16,
+    "detuneCurve": "super_exp",
+    "sideScale": 0.55,
+    "subMix": 0.15,
+    "filterTopology": "ladder4",
+    "cutoffHz": 1800,
+    "filterEnvHz": 6500,
+    "resonance": 0.3,
+    "drive": 0.4,
+    "lfos": [
+      {
+        "id": "lfo1",
+        "shape": "sine",
+        "syncBeats": 0.5
+      }
+    ],
+    "modRoutes": [
+      {
+        "source": "lfo1",
+        "target": "pitch",
+        "amount": 8,
+        "via": "macro2"
+      },
+      {
+        "source": "timbre",
+        "target": "wt_pos",
+        "amount": 0.4
+      }
+    ],
+    "gain": 0.46
+  },
+  "module_sha256": "9e728bdd8416c9053bfd577da82657930be559a2c03ebbf4e85e2d0a27cffe44"
+}

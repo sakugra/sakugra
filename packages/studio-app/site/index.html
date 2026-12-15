@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sakugra — Instead of generating, teach AI to draw</title>
+<meta name="description" content="Sakugra draws every frame with construction lines, a 3D rig, Verlet cloth and your own hand as mocap, then prints it like an engraving under a riso overprint. 33 deterministic style cartridges, 0 AI-generated pixels, $0 cloud GPU.">
+<meta name="theme-color" content="#F7F3EA">
+<link rel="icon" type="image/png" href="./assets/brand/f03-seal-64.png">
+<link rel="stylesheet" href="./styles.css?v=19">
+<script src="./act2RigData.js?v=19" defer></script>
+<script src="./act2RigHost.js?v=19" defer></script>
+<script src="./scrollEngine.js?v=19" defer></script>
+<script src="./scrollGpu.js?v=19" defer></script>
+<script src="./support.js?v=19" defer></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" focusable="false">
+<defs>
+<symbol id="mark" viewBox="0 0 512 512"><use href="./mark.svg#mark"/></symbol>
+</defs>
+</svg>
+
+<header class="nav">
+<div class="nav-in">
+<a class="brand" href="#top" aria-label="Sakugra home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span class="brand-word" aria-hidden="true">Sakugra</span></a>
+<nav class="nav-links" aria-label="Sections">
+<a href="#story">How it draws</a>
+<a href="#act-4">Styles</a>
+<a href="#act-5">Co-Director</a>
+<a href="#get">Get it</a>
+</nav>
+<a class="btn btn-line nav-fb" href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a>
+<a class="btn btn-solid nav-cta" href="https://github.com/sakugra/sakugra" rel="noopener">Get Sakugra</a>
+</div>
+</header>
+
+<main id="top">
+<section class="hero wrap" aria-labelledby="hero-title">
+<div class="hero-copy">
+<p class="eyebrow">Zero AI pixels · $0 cloud GPU</p>
+<h1 id="hero-title"><em>Instead of generating,</em> <span>teach AI to draw.</span></h1>
+<p class="lead lead-s">A 3D rig, real cloth physics and your hand as mocap. Same input, same pixels, every time.</p>
+<p class="lead lead-l">Every frame is cut like an engraver's plate: construction arcs, a 3D rig, real cloth, your own hand as mocap. Same input, same pixels.</p>
+<div class="cta-row">
+<a class="btn btn-primary" href="#story">Watch it draw</a>
+<a class="btn btn-text" href="https://github.com/sakugra/sakugra" rel="noopener">GPLv3 open source <span aria-hidden="true">→</span></a>
+</div>
+<p class="note">Open source under GPLv3 — a calm Second-Screen Companion Live Viewer sits beside Blender 5.3 while your LLM directs unified FilmDoc 3D-to-2D ink, cloth and 7 deterministic sonic cartridges. All 33 style cartridges, free.</p>
+</div>
+
+<figure class="proof" aria-labelledby="proof-cap">
+<div class="plates" data-hero-plates>
+<div role="tabpanel" id="plate-crane" aria-labelledby="tab-plate-crane" data-caption="Plate I — Swallow-Crane. A cobalt rig mesh unfurls into six burin feathers over a vermilion sun.">
+<img class="ink-cobalt" src="./assets/plates/f06-crane-cobalt.png" alt="" width="1440" height="1080" decoding="async">
+<img class="ink-vermilion" src="./assets/plates/f06-crane-vermilion.png" alt="" width="1440" height="1080" decoding="async">
+<img class="ink-key" src="./assets/plates/f06-crane-key.png" alt="" width="1440" height="1080" decoding="async" fetchpriority="high">
+<svg role="img" aria-label="Plate I, Swallow-Crane: a cobalt rig mesh unfurls into six burin feathers over a vermilion sun"><text class="lbl-rig" x="8%" y="97%" dy="0.36em">RIG 03 / 23 VERTS</text><text class="lbl-burin" x="92%" y="97%" dy="0.36em" text-anchor="end">BURIN / 6 FEATHERS</text></svg>
+</div>
+<div role="tabpanel" id="plate-sphere" aria-labelledby="tab-plate-sphere" data-caption="Plate II — Burin Sphere. A cobalt meridian rig shaded by swell-lines under a stippled vermilion sun." hidden>
+<img class="ink-cobalt" src="./assets/plates/w08-sphere-cobalt.png" alt="" width="1440" height="1080" loading="lazy" decoding="async">
+<img class="ink-vermilion" src="./assets/plates/w08-sphere-vermilion.png" alt="" width="1440" height="1080" loading="lazy" decoding="async">
+<img class="ink-key" src="./assets/plates/w08-sphere-key.png" alt="" width="1440" height="1080" loading="lazy" decoding="async">
+<svg role="img" aria-label="Plate II, Burin Sphere: a cobalt meridian rig shaded by swell-lines under a stippled vermilion sun"><text class="lbl-rig" x="8%" y="97%" dy="0.36em">RIG 08 / MERIDIANS</text><text class="lbl-burin" x="92%" y="97%" dy="0.36em" text-anchor="end">BURIN / SWELL-LINES</text></svg>
+</div>
+</div>
+<div class="proof-controls">
+<div class="proof-tabs" role="tablist" aria-label="Hero proof plates">
+<button type="button" role="tab" id="tab-plate-crane" aria-controls="plate-crane" aria-selected="true" aria-label="Plate I: Swallow-Crane" data-plate-tab>Plate I</button>
+<button type="button" role="tab" id="tab-plate-sphere" aria-controls="plate-sphere" aria-selected="false" aria-label="Plate II: Burin Sphere" tabindex="-1" data-plate-tab>Plate II</button>
+</div>
+<div class="drums" role="group" aria-label="Ink drums">
+<button class="btn drum" type="button" data-drum="key" aria-pressed="true" aria-label="Key drum"><span class="disc" aria-hidden="true">K</span></button>
+<button class="btn drum" type="button" data-drum="vermilion" aria-pressed="true" aria-label="Vermilion drum"><span class="disc" aria-hidden="true">V</span></button>
+<button class="btn drum" type="button" data-drum="cobalt" aria-pressed="true" aria-label="Cobalt drum"><span class="disc" aria-hidden="true">C</span></button>
+</div>
+<label class="hero-scrub"><span>Rig</span><input type="range" min="0" max="100" value="50" step="1" data-hero-scrub aria-label="Crossfade from the cobalt rig to the burin print"><span>Burin</span></label>
+</div>
+<figcaption id="proof-cap">Plate I — Swallow-Crane. A cobalt rig mesh unfurls into six burin feathers over a vermilion sun.</figcaption>
+</figure>
+</section>
+
+<section class="colophon wrap" aria-label="Sakugra in three numbers">
+<ul class="facts">
+<li><b>0</b><span>AI-generated<br>pixels</span></li>
+<li><b>$0</b><span>cloud GPU<br>per frame</span></li>
+<li><b>33</b><span>deterministic<br>style cartridges</span></li>
+</ul>
+<p class="self-drawn" data-self-drawn-callout><span>This website was itself drawn and plated with Sakugra.</span> <a class="btn btn-line" href="#drawn-with-sakugra">Inspect how this page was drawn <span aria-hidden="true">↓</span></a></p>
+</section>
+
+<section id="drawn-with-sakugra" class="drawn" data-drawn-with-sakugra aria-labelledby="drawn-title">
+<div class="wrap">
+<p class="eyebrow">Colophon · proof ledger</p>
+<h2 id="drawn-title"><em>This page was</em> drawn with Sakugra.</h2>
+<p class="lead">Every picture on sakugra.com is real Sakugra output: zero AI-generated pixels, zero stock art, zero external fonts or CDNs.</p>
+<ol class="proofs">
+<li><h3>Hero three-drum overprint plates</h3><p class="code">F06 Swallow-Crane · W08 Burin Sphere</p><p>Cut from 3D rig facets and tapered burin strokes into separate key, riso vermilion and soy cobalt drums, overprinted live with <span class="code">mix-blend-mode: multiply</span>.</p><p class="path">./assets/plates/f06-crane-*.png · ./assets/plates/w08-sphere-*.png</p><a class="btn btn-line" href="#top">Pull hero drums <span aria-hidden="true">↑</span></a></li>
+<li><h3>All 33 style showcases</h3><p class="code">A01–F33 · incl. F33 Art Deco Sunburst</p><p>Rendered from one shared G-buffer and <span class="code">CartridgeSurfaceSample</span> pipeline, then relit live in Act IV with a SHA-256 receipt for every frame.</p><p class="path">./assets/showcases/*.png</p><a class="btn btn-line" href="#act-4">Jump to 33-style deck <span aria-hidden="true">↓</span></a></li>
+<li><h3>Five-act live atelier canvas</h3><p class="code">act2RigHost.js · scrollEngine.js · scrollGpu.js &lt; 12 KB WebGL2</p><p>Compass construction arcs, an 18-bone 3D rig with 6×7 Verlet crimson drapery, a four-pass G-buffer wipe over a physical <span class="code">SurfaceReliefPlate</span> micro-tooth, and <span class="code">GPU Fast</span> + <span class="code">CPU Bit-Exact</span> compute modes for $0 cloud GPU.</p><p class="path">./act2RigHost.js · ./scrollEngine.js · ./scrollGpu.js</p><a class="btn btn-line" href="#story">Scrub the five acts <span aria-hidden="true">↓</span></a></li>
+<li><h3>F03 dividers seal and asset manifest</h3><p class="code">"ai_generated_pixels": 0</p><p>Every raster byte and vector path on this site is listed with its SHA-256 in the manifest, sealed with zero AI-generated pixels.</p><p class="path">./mark.svg · ./assets/brand/f03-seal-64.png · ./assets/manifest.json</p><a class="btn btn-line" href="./assets/manifest.json">Inspect manifest.json (0 AI pixels)</a></li>
+</ol>
+</div>
+</section>
+
+<section id="story" class="story" aria-label="How Sakugra draws, in five acts">
+<div class="wrap story-in">
+<div class="stage-col">
+<div class="stage" data-stage>
+<p class="stage-head"><span><span data-act-chip>Act I</span> — <span data-act-title>Construction &amp; burin</span></span><span class="fps" data-fps aria-hidden="true">60 fps</span></p>
+<div class="plate"><img class="plate-art" data-stage-showcase src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="./assets/showcases/e25-pointcloud_depth_relight.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async" hidden><canvas id="atelier" data-canvas="atelier" role="img" aria-label="Sakugra artwork being drawn live as you scroll"></canvas></div>
+<div class="scrub">
+<label class="sr-only" for="scrub">Scrub the drawing</label>
+<input id="scrub" type="range" min="0" max="1000" value="0" step="1" data-scrub>
+<span class="scrub-pct" data-progress>0%</span>
+</div>
+<p class="stage-hint" data-stage-hint>Move across the plate to carry the torch.</p>
+</div>
+</div>
+
+<div class="chapters">
+<article class="chapter" id="act-1" data-chapter="0">
+<p class="act-num" aria-hidden="true">I</p>
+<p class="eyebrow">Act I — Construction</p>
+<h2>Every line starts as a construction.</h2>
+<p>A Sakugra frame begins the way an engraver lays out a plate. Cobalt compass arcs set the gesture, tangent handles lock each curve, then one variable-pressure burin pass commits the line and a vermilion drum overprints the accent.</p>
+<figure class="act-plate"><div class="plate"><canvas data-act-plate="0" role="img" aria-label="The Swallow-Crane plate built in three pulls: cobalt rig, burin key line, vermilion sun"></canvas></div><figcaption>Fig. I — Cobalt rig, burin key, vermilion drum: three pulls, one plate.</figcaption></figure>
+<ul class="marks">
+<li>Cobalt construction</li>
+<li>Burin final line</li>
+<li>Vermilion drum</li>
+</ul>
+<p class="note">The crane's wing and six feathers are drawn from stroke data, never sampled from noise.</p>
+</article>
+
+<article class="chapter" id="act-2" data-chapter="1">
+<p class="act-num" aria-hidden="true">II</p>
+<p class="eyebrow">Act II — Rig, cloth and mocap</p>
+<h2>Under the line is a real body.</h2>
+<p>An 18-bone, 664-triangle 3D sentinel rig you can spin, 6×7 Verlet crimson drapery solved live on every frame, orbiting faceted crystal shards, and your own hand or webcam as deterministic mocap. Flip environments in one click from dry cotton rag to a nocturnal water mirror or a pointer-driven raking torch.</p>
+<figure class="act-plate"><div class="plate"><canvas data-act-plate="1" role="img" aria-label="An 18-bone 3D rig on a turntable with 6 by 7 Verlet crimson drapery and orbiting crystal shards"></canvas></div><figcaption>Fig. II — 18-bone 3D sentinel rig, 6×7 Verlet crimson drapery and faceted shards.</figcaption></figure>
+<div class="act2-ctl" data-act2-controls>
+<div class="pill-bar" role="group" aria-label="Act II lighting environment">
+<button class="btn btn-line pill-sm" type="button" data-act2-env="dry_rag" aria-pressed="true">Dry Rag</button>
+<button class="btn btn-line pill-sm" type="button" data-act2-env="wet_night" aria-pressed="false">Wet Night</button>
+<button class="btn btn-line pill-sm" type="button" data-act2-env="raking_torch" aria-pressed="false">Raking Torch</button>
+</div>
+<label class="hero-scrub"><span>Detail</span><input type="range" min="0" max="100" value="50" step="1" data-act2-detail aria-label="Act II octave burin hatching detail, 0 to 100"></label>
+</div>
+<ul class="marks">
+<li>18-bone 3D rig</li>
+<li>6×7 Verlet drapery</li>
+<li>3-mode environment</li>
+</ul>
+<p class="note">You act it out. The rig follows. Nothing is invented from frame to frame.</p>
+</article>
+
+<article class="chapter" id="act-3" data-chapter="2">
+<p class="act-num" aria-hidden="true">III</p>
+<p class="eyebrow">Act III — Four passes &amp; paper relief</p>
+<h2>Four passes, pulled into one print.</h2>
+<p>Each frame renders four clean passes — running in <span class="code">GPU Fast</span> during interactive look-dev or locked to <span class="code">CPU Bit-Exact</span> for cross-machine SHA-256 proofs. A registration bar then pulls them across a physical <span class="code">SurfaceReliefPlate</span> cotton-rag micro-tooth into a two-drum overprint.</p>
+<figure class="act-plate"><div class="plate"><canvas data-act-plate="2" role="img" aria-label="Four render passes, base tone, normals, emission and part ID, pulled into the finished print by a registration bar"></canvas></div><figcaption>Fig. III — Four passes, drawn into register by the bar.</figcaption></figure>
+<div class="act3-ctl" data-act3-controls>
+<label class="act3-field"><span>Exploded pass</span><select data-act3-pass>
+<option value="auto" selected>Auto Wipe</option>
+<option value="1">1 · Base Tone</option>
+<option value="2">2 · 3D Normals &amp; Shadow</option>
+<option value="3">3 · Cloth &amp; Keypose</option>
+<option value="4">4 · Cartridge Print</option>
+</select></label>
+<label class="hero-scrub"><span>Detail</span><input type="range" min="0" max="100" value="55" step="1" data-act3-detail aria-label="Burin and overprint detail, 0 to 100"></label>
+<output class="act3-readout" data-act3-readout>Detail 55 · Register ±0.0 px · Negative space ≥ 22%</output>
+</div>
+<ol class="passes">
+<li><b>Base tone</b> — two-drum flat ink</li>
+<li><b>Normals</b> surface direction</li>
+<li><b>Emission</b> the vermilion separation</li>
+<li><b>Part ID</b> keylines for the burin</li>
+</ol>
+</article>
+
+<article class="chapter" id="act-4" data-chapter="3">
+<p class="act-num" aria-hidden="true">IV</p>
+<p class="eyebrow">Act IV — Curated medium system</p>
+<h2>Thirty-three cartridges, one torch.</h2>
+<p>Curated by physical medium so motion never swims: 60fps 3D cinema heroes, print &amp; editorial plates, and composable camera optics — every plate backed by a downloadable SHA-256 provenance receipt.</p>
+<p class="note">Move a mouse or a finger across the live plate to carry the torch. The light re-shades every surface normal and paper-tooth fiber as it goes.</p>
+<div class="mobile-stage" data-mobile-stage>
+<div class="stage">
+<p class="stage-head"><span><span class="code" data-mobile-code>E25</span> <span data-mobile-title>Point-Cloud &amp; 2.5D Torch Relight</span></span></p>
+<div class="plate"><img class="plate-art" data-stage-showcase src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="./assets/showcases/e25-pointcloud_depth_relight.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><canvas id="atelier-mobile" role="img" aria-label="Selected style cartridge, relit live"></canvas></div>
+</div>
+</div>
+<div class="deck" role="group" aria-label="Style cartridges" data-deck>
+<p class="eyebrow">E · Liminal, dark and spatial</p>
+<div class="featured">
+<button class="cart cart-f" data-cartridge-id="webcore_mixed_collage" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/e21-webcore_mixed_collage.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E21</span><span class="cart-title">Webcore Mixed-Res Collage</span></button>
+<button class="cart cart-f" data-cartridge-id="liminal_digicam_monolith" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/e22-liminal_digicam_monolith.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E22</span><span class="cart-title">Liminal Digicam &amp; JPEG Monolith</span></button>
+<button class="cart cart-f" data-cartridge-id="sfumato_violet_portal" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/e23-sfumato_violet_portal.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E23</span><span class="cart-title">Dark-Romantic Sfumato &amp; Violet Portal</span></button>
+<button class="cart cart-f" data-cartridge-id="chalk_stipple_biolum" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/e24-chalk_stipple_biolum.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E24</span><span class="cart-title">Dry-Chalk Bioluminescent Stipple</span></button>
+<button class="cart cart-f" data-cartridge-id="pointcloud_depth_relight" data-medium="cinema" aria-pressed="true"><img data-src="./assets/showcases/e25-pointcloud_depth_relight.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E25</span><span class="cart-title">Point-Cloud &amp; 2.5D Torch Relight</span></button>
+</div>
+<div class="medium-bar" role="group" aria-label="Filter cartridges by medium" data-medium-bar>
+<button class="btn btn-line pill-sm" type="button" data-medium-filter="all" aria-pressed="true">All Curated</button>
+<button class="btn btn-line pill-sm" type="button" data-medium-filter="cinema" aria-pressed="false">60fps Cinema</button>
+<button class="btn btn-line pill-sm" type="button" data-medium-filter="print" aria-pressed="false">Print &amp; Editorial</button>
+<button class="btn btn-line pill-sm" type="button" data-medium-filter="optic" aria-pressed="false">Composable Optics</button>
+</div>
+<div class="deck-group" data-medium-group="cinema">
+<p class="eyebrow">Tier I · 60fps Cinema — surface-anchored motion heroes</p>
+<button class="cart cart-row" data-cartridge-id="dore_engraving" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/b06-dore_engraving.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B06</span><span class="cart-title">Gustave Dore Contour Engraving</span></button>
+<button class="cart cart-row" data-cartridge-id="raymarched_pbr_noir" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/d16-raymarched_pbr_noir.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D16</span><span class="cart-title">Raymarched PBR Noir &amp; Volumetrics</span></button>
+<button class="cart cart-row" data-cartridge-id="chiaroscuro_statue" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/b09-chiaroscuro_statue.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B09</span><span class="cart-title">Chiaroscuro Raking-Light Statue</span></button>
+<button class="cart cart-row" data-cartridge-id="dreamscape_sunlit_portal" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/f28-dreamscape_sunlit_portal.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F28</span><span class="cart-title">Sunlit Dreamscape Portal &amp; Cast Shadow</span></button>
+<button class="cart cart-row" data-cartridge-id="cybersigil_chrome" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/a01-cybersigil_chrome.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A01</span><span class="cart-title">Cybersigil Chrome</span></button>
+<button class="cart cart-row" data-cartridge-id="vector_surrealism_totem" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/f31-vector_surrealism_totem.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F31</span><span class="cart-title">Crisp-Stroke Vector-Surrealism &amp; Escher Maze</span></button>
+</div>
+<div class="deck-group" data-medium-group="print">
+<p class="eyebrow">Tier II · Print &amp; Editorial — posters, schematics &amp; web layouts</p>
+<button class="cart cart-row" data-cartridge-id="maritime_1bit_stipple" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/b07-maritime_1bit_stipple.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B07</span><span class="cart-title">1-Bit Maritime Stipple</span></button>
+<button class="cart cart-row" data-cartridge-id="sobel_ascii" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/c11-sobel_ascii.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C11</span><span class="cart-title">Edge-Directed Sobel ASCII</span></button>
+<button class="cart cart-row" data-cartridge-id="risograph_2ink" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/b10-risograph_2ink.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B10</span><span class="cart-title">Risograph 2-Ink Overprint</span></button>
+<button class="cart cart-row" data-cartridge-id="carved_linocut" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/b08-carved_linocut.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B08</span><span class="cart-title">Carved Linocut Woodblock</span></button>
+<button class="cart cart-row" data-cartridge-id="neoswiss_architectural_grid" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f30-neoswiss_architectural_grid.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F30</span><span class="cart-title">Neo-Swiss Architectural Grid &amp; Swell-Line</span></button>
+<button class="cart cart-row" data-cartridge-id="art_deco_gilded_sunburst" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f33-art_deco_gilded_sunburst.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F33</span><span class="cart-title">Art Deco Sunburst &amp; Gilded Brass Relief</span></button>
+<button class="cart cart-row" data-cartridge-id="cad_cutaway" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/d20-cad_cutaway.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D20</span><span class="cart-title">Architectural CAD Cutaway</span></button>
+<button class="cart cart-row" data-cartridge-id="comic_halftone_12fps" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/d18-comic_halftone_12fps.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D18</span><span class="cart-title">Comic Halftone Stepped-12fps</span></button>
+<button class="cart cart-row" data-cartridge-id="kdesign_kinetic_bento" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f27-kdesign_kinetic_bento.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F27</span><span class="cart-title">Seoul Kinetic Modular Poster</span></button>
+<button class="cart cart-row" data-cartridge-id="acidwave_liquid_chrome" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f26-acidwave_liquid_chrome.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F26</span><span class="cart-title">Acidwave Liquid Mercury &amp; Rave Grid</span></button>
+<button class="cart cart-row" data-cartridge-id="vermilion_punk_zine" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/a04-vermilion_punk_zine.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A04</span><span class="cart-title">Vermilion Punk Zine</span></button>
+<button class="cart cart-row" data-cartridge-id="solarized_y2k_ui" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/a02-solarized_y2k_ui.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A02</span><span class="cart-title">Solarized Y2K Media UI</span></button>
+</div>
+<div class="deck-group" data-medium-group="optic">
+<p class="eyebrow">Tier III · Composable Optics — beat interrupts &amp; lens passes</p>
+<button class="cart cart-row" data-cartridge-id="raw_sakuga_impact" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/d19-raw_sakuga_impact.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D19</span><span class="cart-title">Raw Sakuga Impact Strobe</span></button>
+<button class="cart cart-row" data-cartridge-id="hyperbloom_fluted_halation" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/f29-hyperbloom_fluted_halation.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F29</span><span class="cart-title">Hyperbloom Long-Exposure &amp; Fluted Glass</span></button>
+<button class="cart cart-row" data-cartridge-id="technical_xray_4pass" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c15-technical_xray_4pass.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C15</span><span class="cart-title">4-Pass Technical X-Ray</span></button>
+<button class="cart cart-row" data-cartridge-id="spark_contour_mythic" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/f32-spark_contour_mythic.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F32</span><span class="cart-title">Spark-Traced Mythic Contour &amp; Radial Shimmer</span></button>
+<button class="cart cart-row" data-cartridge-id="angelcore_silver_foil" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/a05-angelcore_silver_foil.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A05</span><span class="cart-title">Angelcore Silver Foil</span></button>
+<button class="cart cart-row" data-cartridge-id="causal_datamosh" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c13-causal_datamosh.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C13</span><span class="cart-title">Causal Datamosh &amp; Slice-Tear</span></button>
+<button class="cart cart-row" data-cartridge-id="quadtree_reticles" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c12-quadtree_reticles.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C12</span><span class="cart-title">Quadtree Target Reticles</span></button>
+<button class="cart cart-row" data-cartridge-id="haunted_phosphor" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/a03-haunted_phosphor.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A03</span><span class="cart-title">Haunted Phosphor Photobash</span></button>
+<button class="cart cart-row" data-cartridge-id="crt_shadow_mask" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c14-crt_shadow_mask.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C14</span><span class="cart-title">CRT Phosphor Shadow-Mask</span></button>
+<button class="cart cart-row" data-cartridge-id="affine_vertex_wobble" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/d17-affine_vertex_wobble.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D17</span><span class="cart-title">32-Bit Affine Vertex Wobble</span></button>
+</div>
+</div>
+<div class="receipt" data-receipt aria-live="polite">
+<h3>Provenance receipt</h3>
+<dl>
+<dt>Cartridge</dt><dd data-receipt-cart>—</dd>
+<dt>Kernel</dt><dd class="code" data-receipt-kernel>—</dd>
+<dt>AI-generated pixels</dt><dd class="code">0</dd>
+<dt>Cloud GPU</dt><dd>$0.00, runs on your device</dd>
+<dt>Recipe SHA-256</dt><dd class="hash" data-receipt-recipe>—</dd>
+<dt>Frame SHA-256</dt><dd class="hash" data-receipt-frame>—</dd>
+</dl>
+<button class="btn btn-solid" type="button" data-action="download-receipt">Download receipt</button>
+</div>
+<section class="gf" aria-labelledby="gf-title">
+<p class="eyebrow" id="gf-title">F · Optical, poster and surreal</p>
+<div class="gf-grid">
+<figure class="gf-plate"><img data-src="./assets/showcases/f26-acidwave_liquid_chrome.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F26</b> Acidwave Liquid Mercury &amp; Rave Grid</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f27-kdesign_kinetic_bento.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F27</b> Seoul Kinetic Modular Poster</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f28-dreamscape_sunlit_portal.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F28</b> Sunlit Dreamscape Portal &amp; Cast Shadow</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f29-hyperbloom_fluted_halation.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F29</b> Hyperbloom Long-Exposure &amp; Fluted Glass</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f30-neoswiss_architectural_grid.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F30</b> Neo-Swiss Architectural Grid &amp; Swell-Line</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f31-vector_surrealism_totem.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F31</b> Crisp-Stroke Vector-Surrealism &amp; Escher Maze</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f32-spark_contour_mythic.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F32</b> Spark-Traced Mythic Contour &amp; Radial Shimmer</figcaption></figure>
+<figure class="gf-plate"><img data-src="./assets/showcases/f33-art_deco_gilded_sunburst.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F33</b> Art Deco Sunburst &amp; Gilded Brass Relief</figcaption></figure>
+</div>
+</section>
+</article>
+
+<article class="chapter" id="act-5" data-chapter="4">
+<p class="act-num" aria-hidden="true">V</p>
+<p class="eyebrow">Act V — 2-touchpoint Co-Director &amp; outputs</p>
+<h2>A web page, a sprite sheet, a film.</h2>
+<p>Pitch a shot. At Touchpoint 1, <span class="code">sakugra_create</span> routes your idea to a medium-native hero cartridge alongside a tool-native Wildcard Counter-Pitch; at Touchpoint 2, you perform or approve and export in <span class="code">CPU Bit-Exact</span> mode. One rig prints a page like this, an eight-angle sprite sheet or a 60fps film.</p>
+<figure class="act-plate"><div class="plate"><canvas data-act-plate="4" role="img" aria-label="Proof sheet of the three outputs: a web page, an eight-angle sprite sheet and a 60fps film strip"></canvas></div><figcaption>Fig. V — One rig, three outputs: web plate, sprite sheet, 60fps film.</figcaption></figure>
+<form class="pitch" data-pitch>
+<label for="pitch-text">Pitch a shot</label>
+<textarea id="pitch-text" rows="3" maxlength="280" placeholder="A paper crane unfurls into burin feathers across a riso sun">A paper crane unfurls into burin feathers across a riso sun</textarea>
+<button class="btn btn-solid" type="submit">See the plan</button>
+<div class="plan" data-plan aria-live="polite"></div>
+</form>
+<div class="mcp">
+<h3>Plug Sakugra into your agent</h3>
+<p>One command. It runs on your machine.</p>
+<div class="tabs" role="tablist" aria-label="MCP setup">
+<button type="button" role="tab" id="tab-cursor" aria-controls="mcp-cursor" aria-selected="true" data-tab="cursor">Cursor</button>
+<button type="button" role="tab" id="tab-harness" aria-controls="mcp-harness" aria-selected="false" tabindex="-1" data-tab="harness">Harness</button>
+</div>
+<div class="tabpanel" role="tabpanel" id="mcp-cursor" aria-labelledby="tab-cursor"><pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["-y", "@sakugra/mcp"] } } }</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
+<div class="tabpanel" role="tabpanel" id="mcp-harness" aria-labelledby="tab-harness" hidden><pre><code>[mcp.sakugra]
+<i>command</i> = "npx"
+<i>args</i> = ["-y", "@sakugra/mcp"]</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
+</div>
+</article>
+</div>
+</div>
+</section>
+
+<section id="get" class="pricing wrap" aria-labelledby="get-title">
+<p class="eyebrow">Open source</p>
+<h2 id="get-title">Get Sakugra</h2>
+<p class="lead">Sakugra is one GPLv3 open source project: all 33 style cartridges, 7 sonic cartridges and the Zero-AI Vault, with no account and no key. Spot a rough edge? The Feedback button reaches us directly.</p>
+<div class="plan-cta">
+<a class="btn btn-primary" href="https://github.com/sakugra/sakugra" rel="noopener">Get Sakugra on GitHub</a>
+<a class="btn btn-line" href="./download.html#blender">Install the Blender 5.3 Live Co-Work add-on</a>
+<a class="btn btn-text" href="https://www.patreon.com/Sakugra" rel="noopener" data-support-link>Support on Patreon (optional)</a>
+<p class="policy">
+<a class="btn btn-text" href="./legal.html#terms">License</a>
+<a class="btn btn-text" href="./legal.html#privacy">Privacy</a>
+</p>
+<p class="dl-link"><a href="./download.html">Download for Linux, Windows &amp; macOS <span aria-hidden="true">→</span></a></p>
+</div>
+</section>
+</main>
+
+<footer class="foot">
+<div class="wrap">
+<svg class="foot-seal" aria-hidden="true"><use href="#mark"/></svg>
+<p class="foot-line">Printed with 0 AI-generated pixels. Every plate on this page was cut by code you can read.</p>
+<ul class="foot-links">
+<li><a href="./download.html">Download &amp; setup</a></li>
+<li><a href="./legal.html">Terms, privacy &amp; licenses</a></li>
+<li><a href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a></li>
+<li><a href="https://github.com/sakugra/sakugra" rel="noopener">Source on GitHub (GPLv3)</a></li>
+<li><a href="mailto:sakugrahelp@gmail.com">sakugrahelp@gmail.com</a></li>
+</ul>
+<p class="foot-copy">© 2026 Sakugra. Sakugra™ and Sakugra Atelier™ are trademarks of Sakugra.</p>
+</div>
+</footer>
+</body>
+</html>

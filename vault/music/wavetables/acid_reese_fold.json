@@ -1,0 +1,83 @@
+{
+  "id": "music.wavetables.acid_reese_fold",
+  "domain": "music",
+  "category": "wavetables",
+  "path": "vault/music/wavetables/acid_reese_fold.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "wavetable:acid_reese_fold",
+    "wavetable:acid",
+    "wavetable:reese",
+    "music:rave_bass"
+  ],
+  "tags": [
+    "harmonic_recipe",
+    "mipmapped_11_octave",
+    "radix2_ifft",
+    "48k",
+    "srave"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Wave M1b Flagship Synth + S-rave vault",
+  "exports": [
+    "WAVETABLE_RECIPES.acid_reese_fold"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/wavetableRecipes.ts",
+  "summary": "Hollow square -> acid squelch with a climbing resonant bump -> odd-heavy folded reese grit; 32 frames.",
+  "recipe": {
+    "schema": "sakugra.wavetable_recipe/1",
+    "id": "acid_reese_fold",
+    "frames": 32,
+    "keyframes": [
+      {
+        "tilt": 1,
+        "even": 0
+      },
+      {
+        "tilt": 1,
+        "even": 0.5,
+        "formants": [
+          [
+            5,
+            1.5,
+            0.55
+          ]
+        ]
+      },
+      {
+        "tilt": 0.92,
+        "even": 1,
+        "formants": [
+          [
+            11,
+            2.5,
+            0.45
+          ]
+        ]
+      },
+      {
+        "tilt": 0.85,
+        "even": 0.25,
+        "phaseStep": 0.5,
+        "formants": [
+          [
+            19,
+            3,
+            0.4
+          ],
+          [
+            33,
+            5,
+            0.18
+          ]
+        ]
+      }
+    ]
+  },
+  "module_sha256": "95363571dc4744ff6f3f2cfc153abd08de73de1da188f0bb26457bdf7f46b7a7"
+}

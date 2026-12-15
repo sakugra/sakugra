@@ -1,0 +1,17 @@
+{
+  "name": "@sakugra/cinema-gpu",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/moviePipe.ts",
+    "./vulkan": "./src/vulkanComputeBackend.ts",
+    "./blender-cycles": "./src/blenderCyclesPasses.ts"
+  },
+  "dependencies": {
+    "@sakugra/contracts": "workspace:*",
+    "@sakugra/mocap-bridge": "workspace:*"
+  },
+  "license": "GPL-3.0-or-later"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "visual.props.zeus_helix_bust",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/zeus_helix_bust.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:zeus_helix_bust",
+    "prop:mythic_bust"
+  ],
+  "tags": [
+    "legacy_alias",
+    "crease_contours",
+    "kit_gbuffer"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Group F Style-Max Wave",
+  "exports": [
+    "p5.buildZeusHelixBust",
+    "p5.rasterizeZeusBustGbuffer"
+  ],
+  "module_source": "packages/asset-vault/src/p5/zeusHelixBust.ts",
+  "summary": "Legacy alias redirecting to visual.props.founder_atelier_bust (Founder Atelier Bust); crease G-buffer.",
+  "module_sha256": "86825f41cf997f1c9ae8b2b492dcab29f3c516173bef5330f65202ff82e80bf1"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "visual.vfx.p6_deterministic_webkit",
+  "domain": "visual",
+  "category": "vfx",
+  "path": "vault/visual/vfx/p6_deterministic_webkit.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "web:tokens_v4",
+    "web:token_audit",
+    "web:layout_archetypes",
+    "web:scroll_techniques",
+    "web:showcase_raster"
+  ],
+  "tags": [
+    "design_system_v4",
+    "wcag_aa",
+    "scroll_A_E",
+    "zero_ai_raster"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "P6 Reference + Web Kit Wave (W4)",
+  "exports": [
+    "p6.WEB_TOKENS",
+    "p6.toCss",
+    "p6.auditWebTokens",
+    "p6.layoutWebArchetype",
+    "p6.evalScrollTechnique",
+    "p6.rasterizeWebShowcaseRgba"
+  ],
+  "module_source": "packages/asset-vault/src/p6/webKit.ts",
+  "summary": "DESIGN_SYSTEM_V4 tokens + WCAG/vermilion-law audit, 7 responsive layout archetypes, scroll techniques A-E as exact frame state, and a deterministic desktop + mobile website RGBA renderer.",
+  "module_sha256": "57e041ff2c32022378533c8727234dd7adee74a9ff6609f1c3dd6bb4633bd654"
+}

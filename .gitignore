@@ -1,0 +1,10 @@
+node_modules/
+.tools/
+dist/
+.godot/
+*.tsbuildinfo
+out/
+.vite/
+test-results/
+playwright-report/
+*.import

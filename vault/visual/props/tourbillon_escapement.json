@@ -1,0 +1,38 @@
+{
+  "id": "visual.props.tourbillon_escapement",
+  "domain": "visual",
+  "category": "props",
+  "path": "vault/visual/props/tourbillon_escapement.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "prop:tourbillon_escapement",
+    "prop:swiss_lever_fork",
+    "prop:balance_hairspring",
+    "mesh:tourbillon_escapement"
+  ],
+  "tags": [
+    "horology",
+    "swiss_lever_3phase",
+    "club_tooth_15",
+    "breguet_hairspring",
+    "ruby_pallets",
+    "kit_gbuffer"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "closed-form deterministic TypeScript geometry/shader code, hand-authored"
+  },
+  "source": "Calibre I Swiss Lever Tourbillon",
+  "exports": [
+    "p6.buildTourbillonInternalMeshes",
+    "p6.buildTourbillonBridgeMeshes",
+    "p6.rasterizeTourbillonGbuffer",
+    "p6.evalTourbillonKinematics",
+    "p6.tourbillonEscapementContactPoint"
+  ],
+  "module_source": "packages/asset-vault/src/p6/tourbillonAssembly.ts",
+  "summary": "Calibre I Swiss Lever Tourbillon cutaway at the 60 fps kinematic pose: 5 coupled strata (mainplate, cutaway mainspring barrel, 3-wheel going train, orbiting 3-arm tourbillon carriage with 15-tooth club-tooth escape wheel and crimson ruby pallet fork, and free-sprung balance wheel with radially breathing Breguet hairspring) plus peelable bridge shell.",
+  "module_sha256": "d68c29d51f1235e052ac253d7de6c48ecc00243845ba972702d9337e4a86bd99"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@sakugra/mocap-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node-ingest": "./src/videoIngestNode.ts",
+    "./video-ingest": "./src/ffmpegVideoHandIngest.ts"
+  },
+  "dependencies": {
+    "@sakugra/cloth-sim": "workspace:*",
+    "@sakugra/contracts": "workspace:*",
+    "@sakugra/rig-core": "workspace:*",
+    "@mediapipe/tasks-vision": "^1.2.3"
+  },
+  "license": "GPL-3.0-or-later"
+}

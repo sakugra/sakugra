@@ -1,0 +1,232 @@
+#version 450
+
+// Sakugra Atelier: Generic Multi-Pass Post-FX — Pass D (Radial ChromAb + Depth CoC DoF + Halation/Anamorphic + Edge-Directed Sobel ASCII)
+// Zero-AI deterministic Vulkan 1.4 compute shader (ai_generated_pixels: 0).
+//
+// PostFxUniforms layout (16 floats + uvec4 dims = 80 bytes std140):
+//   p0 = vec4(crtPartId, overlayW, overlayH, dofStrength)
+//   p1 = vec4(dofFocusDepth, halationStrength, anamorphicStrength, chromAbPx)
+//   p2 = vec4(asciiStrength, trailDecay, clearTrail, tapeGlitchAmt)
+//   p3 = vec4(warmth, timeSec, highlightThreshold, dofCocSlope)
+//   dims = uvec4(width, height, dw, dh)
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std140, binding = 0) uniform PostFxParams {
+  vec4 p0;
+  vec4 p1;
+  vec4 p2;
+  vec4 p3;
+  uvec4 dims;
+};
+
+layout(std430, binding = 1) readonly  buffer FullWorkIn { uint mergedRgba[]; };
+layout(std430, binding = 2) readonly  buffer NormalIn   { uint normalRgba[]; };
+layout(std430, binding = 3) readonly  buffer DepthIn    { float depthIn[]; };
+layout(std430, binding = 4) readonly  buffer PartIn     { uint partIds[]; };
+layout(std430, binding = 5) readonly  buffer DofIn      { vec4 dofBlur[]; };
+layout(std430, binding = 6) readonly  buffer HaloIn     { vec4 haloBlur[]; };
+layout(std430, binding = 7) readonly  buffer AnamIn     { vec4 anamBlur[]; };
+layout(std430, binding = 8) readonly  buffer TrailIn    { vec4 trailBuf[]; };
+layout(std430, binding = 9) writeonly buffer FinalOut   { uint finalRgba[]; };
+
+const float PI = 3.14159265359;
+
+// 5x7 monochrome phosphor ASCII glyph bitmaps matching Sakugra Edge-Directed Sobel + Fluid Smoke:
+//   0:'-'  1:'/'  2:'|'  3:'\\'  4:'.'  5:':'  6:'-'  7:'='  8:'+'
+const uint GLYPH_ROWS[9][7] = uint[9][7](
+  uint[7](0u, 0u, 0u, 31u, 0u, 0u, 0u),   // 0: '-'
+  uint[7](1u, 2u, 2u, 4u, 8u, 8u, 16u),   // 1: '/'
+  uint[7](4u, 4u, 4u, 4u, 4u, 4u, 4u),    // 2: '|'
+  uint[7](16u, 8u, 8u, 4u, 2u, 2u, 1u),   // 3: '\'
+  uint[7](0u, 0u, 0u, 0u, 0u, 4u, 4u),    // 4: '.'
+  uint[7](0u, 4u, 4u, 0u, 4u, 4u, 0u),    // 5: ':'
+  uint[7](0u, 0u, 0u, 31u, 0u, 0u, 0u),   // 6: '-'
+  uint[7](0u, 0u, 31u, 0u, 31u, 0u, 0u),  // 7: '='
+  uint[7](0u, 4u, 4u, 31u, 4u, 4u, 0u)    // 8: '+'
+);
+
+vec4 unpackRgba8(uint p) {
+  return vec4(
+    float(p & 0xFFu),
+    float((p >> 8u) & 0xFFu),
+    float((p >> 16u) & 0xFFu),
+    float((p >> 24u) & 0xFFu)
+  ) * (1.0 / 255.0);
+}
+
+uint packRgba8(vec3 rgb, uint alphaByte) {
+  uint r = uint(clamp(rgb.r, 0.0, 1.0) * 255.0 + 0.5);
+  uint g = uint(clamp(rgb.g, 0.0, 1.0) * 255.0 + 0.5);
+  uint b = uint(clamp(rgb.b, 0.0, 1.0) * 255.0 + 0.5);
+  return (alphaByte << 24u) | (b << 16u) | (g << 8u) | r;
+}
+
+bool sampleGlyphBit(int glyphId, uint gx, uint gy) {
+  if (glyphId < 0 || glyphId >= 9 || gx >= 5u || gy >= 7u) return false;
+  uint row = GLYPH_ROWS[glyphId][gy];
+  return ((row >> (4u - gx)) & 1u) != 0u;
+}
+
+void quarterBilinearCoords(vec2 qCoord, uint dw, uint dh,
+                           out uint i00, out uint i10, out uint i01, out uint i11,
+                           out float tx, out float ty) {
+  float fx = clamp(qCoord.x, 0.0, float(dw - 1u));
+  float fy = clamp(qCoord.y, 0.0, float(dh - 1u));
+  uint x0 = uint(floor(fx));
+  uint y0 = uint(floor(fy));
+  uint x1 = min(dw - 1u, x0 + 1u);
+  uint y1 = min(dh - 1u, y0 + 1u);
+  tx = fx - float(x0);
+  ty = fy - float(y0);
+  i00 = y0 * dw + x0;
+  i10 = y0 * dw + x1;
+  i01 = y1 * dw + x0;
+  i11 = y1 * dw + x1;
+}
+
+void main() {
+  uint width = dims.x;
+  uint height = dims.y;
+  uint dw = dims.z;
+  uint dh = dims.w;
+
+  uvec2 gid = gl_GlobalInvocationID.xy;
+  if (gid.x >= width || gid.y >= height) return;
+
+  uint idx = gid.y * width + gid.x;
+
+  // 1) Radial Chromatic Aberration
+  vec2 normPos = vec2(float(gid.x) / float(width) - 0.5, float(gid.y) / float(height) - 0.5);
+  float rad2 = dot(normPos, normPos);
+  float caPx = p1.w;
+  int shift = int(floor(caPx * rad2 * 3.2 + 0.5));
+  int xR = (shift > 0) ? min(int(width) - 1, int(gid.x) + shift) : int(gid.x);
+  int xB = (shift > 0) ? max(0, int(gid.x) - shift) : int(gid.x);
+
+  vec3 col;
+  col.r = unpackRgba8(mergedRgba[gid.y * width + uint(xR)]).r;
+  col.g = unpackRgba8(mergedRgba[idx]).g;
+  col.b = unpackRgba8(mergedRgba[gid.y * width + uint(xB)]).b;
+
+  // Shared bilinear coordinates for quarter-res optical buffers
+  vec2 qCoord = (vec2(gid) + 0.5) * 0.25 - 0.5;
+  uint i00, i10, i01, i11;
+  float tx, ty;
+  quarterBilinearCoords(qCoord, dw, dh, i00, i10, i01, i11, tx, ty);
+
+  // 2) Depth Circle-of-Confusion (CoC) Bokeh DoF mix
+  float dofStrength = p0.w;
+  if (dofStrength > 0.001) {
+    float focus = p1.x;
+    float cocSlope = (p3.w > 0.001) ? p3.w : 0.42;
+    float z = depthIn[idx];
+    float zClamp = (z > 18.0) ? (focus + 3.2) : z;
+    float coc = clamp((abs(zClamp - focus) - 0.34) * cocSlope, 0.0, 1.0) * dofStrength;
+    if (coc > 0.005) {
+      vec3 dofCol = mix(
+        mix(dofBlur[i00].rgb, dofBlur[i10].rgb, tx),
+        mix(dofBlur[i01].rgb, dofBlur[i11].rgb, tx),
+        ty
+      );
+      col = mix(col, dofCol, clamp(coc, 0.0, 1.0));
+    }
+  }
+
+  // 3) 35mm Film Emulsion Halation + Persistent Temporal Trail
+  float halStrength = p1.y;
+  if (halStrength > 0.001) {
+    float halAmt = halStrength * 0.54;
+    vec3 haloCol = mix(
+      mix(haloBlur[i00].rgb, haloBlur[i10].rgb, tx),
+      mix(haloBlur[i01].rgb, haloBlur[i11].rgb, tx),
+      ty
+    );
+    vec3 trCol = mix(
+      mix(trailBuf[i00].rgb, trailBuf[i10].rgb, tx),
+      mix(trailBuf[i01].rgb, trailBuf[i11].rgb, tx),
+      ty
+    );
+    col += (haloCol * vec3(1.15, 0.88, 0.74) + trCol * vec3(0.45, 0.28, 0.20)) * halAmt;
+  }
+
+  // 4) Horizontal Anamorphic Lens Streak
+  float anamStrength = p1.z;
+  float warmth = clamp(p3.x, 0.0, 1.0);
+  if (anamStrength > 0.001) {
+    vec3 anamCol = mix(
+      mix(anamBlur[i00].rgb, anamBlur[i10].rgb, tx),
+      mix(anamBlur[i01].rgb, anamBlur[i11].rgb, tx),
+      ty
+    );
+    vec3 anamTint = mix(vec3(0.72, 1.05, 1.15), vec3(1.12, 0.94, 0.82), warmth);
+    col += anamCol * anamTint * anamStrength;
+  }
+
+  // 5) Edge-Directed Sobel Depth/Normal ASCII Contour Overlay (10x14 cell, 2x2 crisp sub-blocks)
+  float asciiAmt = p2.x;
+  if (asciiAmt > 0.01) {
+    const uint cellW = 10u;
+    const uint cellH = 14u;
+    uint cols = width / cellW;
+    uint rows = height / cellH;
+    uint cx = gid.x / cellW;
+    uint cy = gid.y / cellH;
+
+    if (cx >= 1u && cx + 1u < cols && cy >= 1u && cy + 1u < rows) {
+      uint px = cx * cellW + (cellW >> 1u);
+      uint py = cy * cellH + (cellH >> 1u);
+      uint cIdx = py * width + px;
+
+      bool isCrtCell = (p0.x >= 0.0) && ((partIds[cIdx] & 0xFFu) == uint(floor(p0.x + 0.5)));
+      if (!isCrtCell) {
+        uint xL = (px >= 5u) ? (px - 5u) : 0u;
+        uint xR = min(width - 1u, px + 5u);
+        uint yU = (py >= 7u) ? (py - 7u) : 0u;
+        uint yD = min(height - 1u, py + 7u);
+
+        vec3 nL = unpackRgba8(normalRgba[py * width + xL]).rgb * 255.0;
+        vec3 nR = unpackRgba8(normalRgba[py * width + xR]).rgb * 255.0;
+        vec3 nU = unpackRgba8(normalRgba[yU * width + px]).rgb * 255.0;
+        vec3 nD = unpackRgba8(normalRgba[yD * width + px]).rgb * 255.0;
+
+        float gx = (depthIn[py * width + xR] - depthIn[py * width + xL]) * 1.4
+                 + ((nR.r - nL.r) + (nR.g - nL.g)) * (1.0 / 180.0);
+        float gy = (depthIn[yD * width + px] - depthIn[yU * width + px]) * 1.4
+                 + ((nD.r - nU.r) + (nD.g - nU.g)) * (1.0 / 180.0);
+        float gMag = length(vec2(gx, gy));
+
+        uint qx = min(dw - 1u, px >> 2u);
+        uint qy = min(dh - 1u, py >> 2u);
+        vec3 plumeRgb = haloBlur[qy * dw + qx].rgb;
+        float plume = (plumeRgb.r + plumeRgb.g + plumeRgb.b) * 0.3333333;
+
+        int glyphId = -1;
+        float alpha = 0.0;
+        if (gMag > 0.55) {
+          float ang = mod(atan(gx, -gy) + PI, PI);
+          if (ang < PI * 0.125 || ang >= PI * 0.875) glyphId = 0; // '-'
+          else if (ang < PI * 0.375) glyphId = 1;                  // '/'
+          else if (ang < PI * 0.625) glyphId = 2;                  // '|'
+          else glyphId = 3;                                        // '\'
+          alpha = clamp((gMag - 0.55) * 0.85, 0.0, 1.0) * asciiAmt * 0.55;
+        } else if (plume > 0.14) {
+          int si = clamp(int(floor(plume * 8.0 + 0.5)), 1, 5);
+          glyphId = 3 + si; // 4:'.', 5:':', 6:'-', 7:'=', 8:'+'
+          alpha = clamp((plume - 0.14) * 1.8, 0.0, 1.0) * asciiAmt * 0.42;
+        }
+
+        if (glyphId >= 0 && alpha > 0.04) {
+          uint gxi = (gid.x - cx * cellW) >> 1u;
+          uint gyi = (gid.y - cy * cellH) >> 1u;
+          if (sampleGlyphBit(glyphId, gxi, gyi)) {
+            vec3 tint = mix(vec3(135.0, 255.0, 214.0), vec3(255.0, 228.0, 172.0), warmth) * (1.0 / 255.0);
+            col += tint * alpha;
+          }
+        }
+      }
+    }
+  }
+
+  finalRgba[idx] = packRgba8(col, 255u);
+}
