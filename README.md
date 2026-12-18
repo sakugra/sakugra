@@ -11,10 +11,16 @@ Requires **Node.js 24 or newer**. Add Sakugra to any MCP-compatible host:
   "mcpServers": {
     "sakugra": {
       "command": "npx",
-      "args": ["-y", "github:sakugra/sakugra"]
+      "args": ["--allow-git=all", "-y", "github:sakugra/sakugra"]
     }
   }
 }
+```
+
+Or with pnpm (`pnpm dlx` directly from the GitHub Release tarball):
+
+```bash
+pnpm dlx https://github.com/sakugra/sakugra/releases/latest/download/sakugra-mcp.tgz
 ```
 
 Every chat thread automatically spawns an isolated real-time preview instance (`ui://sakugra/atelier.html`) so multiple conversations never collide and you can watch every tool call, Take A/B render, AOV pass peel, and audio sight plate live inside chat.

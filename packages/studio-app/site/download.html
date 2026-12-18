@@ -7,8 +7,8 @@
 <meta name="description" content="Set up Sakugra Atelier (GPLv3) on Linux, Windows or macOS with Node.js 24+, per-thread real-time MCP preview, and the Blender 5.3 Live Co-Work add-on.">
 <meta name="theme-color" content="#F7F3EA">
 <link rel="icon" type="image/png" href="./assets/brand/f03-seal-64.png">
-<link rel="stylesheet" href="./styles.css?v=20">
-<script src="./support.js?v=20" defer></script>
+<link rel="stylesheet" href="./styles.css?v=21">
+<script src="./support.js?v=21" defer></script>
 </head>
 <body class="dl-page">
 <header class="nav">
@@ -29,7 +29,7 @@
       <article class="dl-card">
         <h3>Option 1: One-line MCP server (zero clone)</h3>
         <p>Add Sakugra to any MCP-compatible agent. Each thread gets a separate real-time preview instance so you can watch every tool call, A/B take, AOV pass peel, and audio sight plate live.</p>
-        <pre class="code dl-cmd">npx -y github:sakugra/sakugra</pre>
+        <pre class="code dl-cmd">npx --allow-git=all -y github:sakugra/sakugra</pre>
         <p class="fine">Source on GitHub: <a href="https://github.com/sakugra/sakugra" rel="noopener">github.com/sakugra/sakugra</a>. Optional <a href="https://www.patreon.com/Sakugra" rel="noopener" data-support-link>Patreon support</a>.</p>
       </article>
       <article class="dl-card" id="blender">
@@ -45,7 +45,7 @@ node packages/studio-app/src/cli.ts install-blender-addon</pre>
   <section class="dl-steps" aria-labelledby="steps-title">
     <h2 id="steps-title">Three steps to start creating</h2>
     <ol>
-      <li><h3>Connect MCP</h3><p>Add <code>{ "mcpServers": { "sakugra": { "command": "npx", "args": ["-y", "github:sakugra/sakugra"] } } }</code> to your agent's MCP settings (works on Linux, macOS, and Windows with Node.js 24+).</p></li>
+      <li><h3>Connect MCP</h3><p>Add <code>{ "mcpServers": { "sakugra": { "command": "npx", "args": ["--allow-git=all", "-y", "github:sakugra/sakugra"] } } }</code> to your agent's MCP settings (or use <code>pnpm dlx https://github.com/sakugra/sakugra/releases/latest/download/sakugra-mcp.tgz</code> on Node.js 24+).</p></li>
       <li><h3>Watch live per thread</h3><p>Ask your agent to direct a poster, stylized 3D shot, anime VFX beat, or deterministic score. Sakugra opens a dedicated live preview for that thread so multiple chats never collide.</p></li>
       <li><h3>Optional: Pair with Blender 5.3</h3><p>Download the standalone <a href="https://github.com/sakugra/sakugra/releases/latest/download/sakugra-blender-bridge.zip" rel="noopener">sakugra-blender-bridge.zip</a> add-on (or run <code>node packages/studio-app/src/cli.ts install-blender-addon</code>) and start the local bridge server with <code>node packages/studio-app/src/cli.ts serve</code>.</p></li>
     </ol>

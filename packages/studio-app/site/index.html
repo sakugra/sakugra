@@ -7,12 +7,12 @@
 <meta name="description" content="Sakugra draws every frame with construction lines, a 3D rig, Verlet cloth and your own hand as mocap, then prints it like an engraving under a riso overprint. 33 deterministic style cartridges, 0 AI-generated pixels, $0 cloud GPU.">
 <meta name="theme-color" content="#F7F3EA">
 <link rel="icon" type="image/png" href="./assets/brand/f03-seal-64.png">
-<link rel="stylesheet" href="./styles.css?v=20">
-<script src="./act2RigData.js?v=20" defer></script>
-<script src="./act2RigHost.js?v=20" defer></script>
-<script src="./scrollEngine.js?v=20" defer></script>
-<script src="./scrollGpu.js?v=20" defer></script>
-<script src="./support.js?v=20" defer></script>
+<link rel="stylesheet" href="./styles.css?v=21">
+<script src="./act2RigData.js?v=21" defer></script>
+<script src="./act2RigHost.js?v=21" defer></script>
+<script src="./scrollEngine.js?v=21" defer></script>
+<script src="./scrollGpu.js?v=21" defer></script>
+<script src="./support.js?v=21" defer></script>
 </head>
 <body>
 <svg class="defs" aria-hidden="true" focusable="false">
@@ -291,10 +291,10 @@
 <button type="button" role="tab" id="tab-cursor" aria-controls="mcp-cursor" aria-selected="true" data-tab="cursor">JSON (MCP)</button>
 <button type="button" role="tab" id="tab-harness" aria-controls="mcp-harness" aria-selected="false" tabindex="-1" data-tab="harness">TOML (CLI)</button>
 </div>
-<div class="tabpanel" role="tabpanel" id="mcp-cursor" aria-labelledby="tab-cursor"><pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["-y", "github:sakugra/sakugra"] } } }</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
+<div class="tabpanel" role="tabpanel" id="mcp-cursor" aria-labelledby="tab-cursor"><pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["--allow-git=all", "-y", "github:sakugra/sakugra"] } } }</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
 <div class="tabpanel" role="tabpanel" id="mcp-harness" aria-labelledby="tab-harness" hidden><pre><code>[mcp.sakugra]
 <i>command</i> = "npx"
-<i>args</i> = ["-y", "github:sakugra/sakugra"]</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
+<i>args</i> = ["--allow-git=all", "-y", "github:sakugra/sakugra"]</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
 </div>
 </article>
 </div>

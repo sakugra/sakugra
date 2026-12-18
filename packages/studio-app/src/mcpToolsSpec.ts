@@ -659,11 +659,7 @@ export function startNewlineJsonRpcServer(handler: (msg: JsonRpcRequest) => Prom
   let pending = 0;
   const maybeExit = (): void => {
     if (!stdinEnded || pending > 0) return;
-    if (process.stdout.writable && !process.stdout.destroyed && !closed) {
-      process.stdout.write('', () => process.exit(0));
-    } else {
-      process.exit(0);
-    }
+    setImmediate(() => process.exit(0));
   };
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EPIPE' || err.code === 'ERR_STREAM_DESTROYED') closed = true;
