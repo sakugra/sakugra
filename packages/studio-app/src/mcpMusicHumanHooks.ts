@@ -46,6 +46,8 @@ import {
   composeStandaloneVariants,
   CUE_ONLY_ARRANGE_OPS,
   STANDALONE_DEFAULT_FRAMES,
+  STANDALONE_MAX_FRAMES,
+  STANDALONE_MIN_FRAMES,
   type StandaloneMood,
   STANDALONE_MOODS,
 } from './music/compose/standalone.ts';
@@ -94,13 +96,13 @@ export function handleCreateSoundBrief(
   const standalone = !asksForCueScore(sb);
   const mood = typeof sb.mood === 'string' ? (sb.mood as StandaloneMood) : undefined;
   if (mood !== undefined && !STANDALONE_MOODS.includes(mood)) return { error: `soundBrief.mood must be one of ${STANDALONE_MOODS.join(', ')}` };
-  if (mood !== undefined && !standalone) return { error: 'soundBrief.mood applies to standalone tunes only; drop the picture or cartridge fields' };
-  const durationFrames =
+  const requestedFrames =
     typeof sb.durationFrames === 'number' && Number.isInteger(sb.durationFrames)
       ? clamp(sb.durationFrames, 240, 10800)
       : standalone
         ? STANDALONE_DEFAULT_FRAMES
         : 1440;
+  const durationFrames = standalone ? clamp(requestedFrames, STANDALONE_MIN_FRAMES, STANDALONE_MAX_FRAMES) : requestedFrames;
   const seed = typeof sb.seed === 'number' && Number.isInteger(sb.seed) ? sb.seed : 1414;
   const salt =
     typeof sb.salt === 'string' && sb.salt.trim().length > 0

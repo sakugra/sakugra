@@ -112,10 +112,6 @@ export class PortraitWorkspace {
     for (const sl of [this.yawSlider, this.hollowSlider, this.veilSlider, this.stubbleSlider, this.blendSlider]) sl.addEventListener('input', () => { if (this.presetPick.value || this.photoLuma) void this.renderPortrait(this.lastPortrait?.source === 'capture' ? 'capture' : 'sculpt'); });
     this.photoInput.addEventListener('change', () => void this.loadLocalPhoto());
     this.pick.addEventListener('change', () => { if (this.stream) void this.start(this.pick.value); });
-    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('desktop') === '1') {
-      this.presetPick.value = DEFAULT_SCULPT_PRESET;
-      this.syncSlidersToPreset(DEFAULT_SCULPT_PRESET);
-    }
     const controls = h('div', { class: 'row', style: 'margin-bottom:4px' }, h('label', {}, 'camera', this.pick), h('button', { 'data-action': 'camera-start', class: 'primary', text: 'Start camera', onclick: () => void this.start(this.pick.value || undefined) }), h('button', { 'data-action': 'camera-stop', text: 'Stop', onclick: () => this.stop('camera stopped') }), h('button', { 'data-action': 'capture', text: 'Capture still', onclick: () => this.capture() }), h('label', {}, 'fade', this.fadeMs), this.status);
     const sculptControls = h('div', { class: 'col', style: 'gap:4px;margin:6px 0;padding:6px;border:1px solid #2d2e2a' }, h('div', { class: 'row' }, h('label', {}, 'cast head', this.presetPick), h('label', {}, 'photo luma', this.photoInput)), h('div', { class: 'row' }, h('label', {}, 'yaw°', this.yawSlider), h('label', {}, 'hollow', this.hollowSlider), h('label', {}, 'brow veil', this.veilSlider), h('label', {}, 'stubble', this.stubbleSlider), h('label', {}, 'photo↔3D', this.blendSlider)));
     this.bustCanvas.style.width = '180px'; this.bustCanvas.style.height = '216px';

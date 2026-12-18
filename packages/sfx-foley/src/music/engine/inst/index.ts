@@ -9,6 +9,7 @@ import { fmCinemaInstrument } from './fmCinema.ts';
 import { gatedCinemaDrumsInstrument } from './gatedCinemaDrums.ts';
 import { hyperSynthInstrument } from './hyperSynth.ts';
 import { ironMonolithInstrument } from './ironMonolith.ts';
+import { velvetCloudInstrument } from './velvetCloudSuite.ts';
 import { modalInstrument } from './modal.ts';
 import { pluckInstrument } from './pluck.ts';
 import { reeseNeuroBassInstrument } from './reeseNeuroBass.ts';
@@ -36,6 +37,7 @@ export * from './analogDriftLead.ts';
 export * from './reeseNeuroBass.ts';
 export * from './gatedCinemaDrums.ts';
 export * from './ironMonolith.ts';
+export * from './velvetCloudSuite.ts';
 
 export function createBuiltinInstrumentRegistry(): Map<string, Instrument<unknown>> {
   const reg = new Map<string, Instrument<unknown>>();
@@ -70,9 +72,10 @@ export function registerWave4CinemaInstruments(reg: Map<string, Instrument<unkno
   return reg;
 }
 
-/** Builtin registry plus all Wave 4 cinematic synthwave & Eclipse Iron Monolith instruments. */
+/** Builtin registry plus all Wave 4 cinematic synthwave, Eclipse Iron Monolith & Velvet Cloud instruments. */
 export function createFullInstrumentRegistry(): Map<string, Instrument<unknown>> {
   const reg = registerWave4CinemaInstruments(createBuiltinInstrumentRegistry());
   reg.set(ironMonolithInstrument.kind, ironMonolithInstrument as Instrument<unknown>);
+  reg.set(velvetCloudInstrument.kind, velvetCloudInstrument as Instrument<unknown>);
   return reg;
 }

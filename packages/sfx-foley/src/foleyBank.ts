@@ -11,7 +11,12 @@ import { masterCueList, type MasteredCinemaAudio } from './cinemaMixer.ts';
 import { FOLEY_SAMPLE_RATE, decodeMonoOrStereoWavToFloat32, resampleSinc, synthesizeFoleyFromStem, type FoleyStemBank } from './foleySynth.ts';
 import { CytomicSvf } from './musicality.ts';
 
-const VENDOR_CC0_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'cc0');
+const HERE_DIR = dirname(fileURLToPath(import.meta.url));
+const VENDOR_CC0_DIR = [
+  resolve(HERE_DIR, '..', 'vendor', 'cc0'),
+  resolve(HERE_DIR, '..', 'packages', 'sfx-foley', 'vendor', 'cc0'),
+  ...(process.env.SAKUGRA_REPO_ROOT ? [resolve(process.env.SAKUGRA_REPO_ROOT, 'packages', 'sfx-foley', 'vendor', 'cc0')] : []),
+].find((d) => existsSync(d)) ?? resolve(HERE_DIR, '..', 'vendor', 'cc0');
 
 const STEM_MAP: Record<FoleyCueKind, string> = {
   watch_escapement_tick: 'watch_tick_impulse.wav',

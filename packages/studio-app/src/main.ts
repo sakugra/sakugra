@@ -367,7 +367,7 @@ function build(): void {
   syncLockUi();
 
   const openFeedback = (): void => (globals.cfStudio.feedback as { open: () => void } | undefined)?.open();
-  aiPill.after(h('button', { type: 'button', class: 'beta-pill', 'data-open-beta': '', title: 'Early-Access Open Beta — click to report rough edges or request features', text: 'OPEN BETA', onclick: openFeedback }));
+  aiPill.after(h('button', { type: 'button', class: 'beta-pill', 'data-open-beta': '', title: 'Open Source GPLv3 — click to report rough edges or request features', text: 'GPLv3', onclick: openFeedback }));
   window.addEventListener('pagehide', () => monitor.dispose(), { once: true });
 
   let aiPulse = 0;
@@ -376,18 +376,6 @@ function build(): void {
     clearTimeout(aiPulse);
     aiPulse = window.setTimeout(() => aiPill.classList.remove('pulse'), 2400);
   };
-
-  const isDesktop = new URLSearchParams(location.search).get('desktop') === '1';
-  const desktopPill = isDesktop ? document.createElement('button') : null;
-  if (desktopPill) {
-    server.hidden = true;
-    desktopPill.type = 'button';
-    desktopPill.className = 'desktop-pill';
-    desktopPill.hidden = true;
-    desktopPill.addEventListener('click', () => void navigator.clipboard?.writeText(app.api.session?.export_root ?? '').catch(() => {}));
-    server.after(desktopPill);
-    desktopPill.after(h('a', { class: 'desktop-pill', href: '/atelier?desktop=1', 'data-desktop-quickstart': '', text: 'Quickstart' }));
-  }
 
   const buttons = new Map<string, HTMLButtonElement>();
   const open = (ws: Workspace): void => {
@@ -418,7 +406,7 @@ function build(): void {
 
   companion.setUiMode(companion.getUiMode());
   // the plain browser page still opens on Forge, which (like any Mode 2-4 id) brings up the Workbench
-  openById(isDesktop ? 'monitor' : 'forge');
+  openById('forge');
 
   globals.cfStudio.feedback = mountFeedbackDrawer({
     host: document.getElementById('bar')!,
@@ -641,13 +629,6 @@ function build(): void {
     server.className = app.api.connected ? 'ok' : 'na';
     server.textContent = app.api.connected ? `server 127.0.0.1:${app.api.session?.port} (token held)` : 'disk export off';
     server.title = app.api.connected ? `export root: ${app.api.session?.export_root}` : app.api.reason;
-    if (desktopPill) {
-      desktopPill.hidden = !app.api.connected;
-      const rootParts = String(app.api.session?.export_root ?? '').replace(/\\/g, '/').split('/').filter(Boolean);
-      const shortRoot = rootParts.length > 2 ? `\u2026/${rootParts.slice(-2).join('/')}` : (app.api.session?.export_root ?? '');
-      desktopPill.textContent = `desktop :${app.api.session?.port} \u00b7 ${shortRoot}`;
-      desktopPill.title = `Copy export folder path: ${app.api.session?.export_root}`;
-    }
     if (app.api.connected) {
       void monitor.outliner.store.connect(app.api);
       connectLiveEvents();

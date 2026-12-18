@@ -73,6 +73,9 @@ describe('Phase 3B: MCP tool visibility, Glass-Box Audio Passes, and Atelier HTM
       'sakugra_import',
       'sakugra_export',
       'sakugra_viewer',
+      'sakugra_vfx',
+      'sakugra_rig',
+      'sakugra_blender',
     ]);
     expect(appOnly.map((t) => t.name)).toEqual([...APP_ONLY_UI_TOOL_NAMES]);
     for (const name of MUSIC_TOOL_NAMES) {
@@ -90,10 +93,10 @@ describe('Phase 3B: MCP tool visibility, Glass-Box Audio Passes, and Atelier HTM
     expect(GLASSBOX_AUDIO_PASSES).toEqual(['score', 'stems', 'space', 'master']);
   });
 
-  it('renders ui://sakugra/atelier.html under 120 KB, 0 URLs, Copperplate palette, valid JS, with all Music Studio panels', () => {
+  it('renders ui://sakugra/atelier.html under 400 KB, 0 URLs, Copperplate palette, valid JS, with all Music Studio panels', () => {
     const html = renderSakugraMcpAppHtml();
     const bytes = Buffer.byteLength(html, 'utf8');
-    expect(bytes).toBeLessThan(120 * 1024);
+    expect(bytes).toBeLessThan(400 * 1024);
     expect(html).not.toMatch(/https?:\/\//);
     expect(html).not.toContain('#FFE845');
     expect(html).not.toContain('Sakugra');

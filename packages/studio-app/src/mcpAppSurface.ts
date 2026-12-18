@@ -13,6 +13,9 @@ export interface McpToolWithMeta extends SakugraToolDef {
 
 /** Internal helper tools called by the `ui://sakugra/atelier.html` iframe. */
 export const APP_ONLY_UI_TOOL_NAMES = [
+  'sakugra_app_watch',
+  'sakugra_app_media',
+  'sakugra_app_sessions',
   'sakugra_app_pack_thumbs',
   'sakugra_preview_cartridge',
   'sakugra_plan_idea',

@@ -255,7 +255,9 @@ describe('vault governance', () => {
     expect(queryVaultAssets({ provides: 'weapon:katana' }).map((a) => a.id)).toEqual(['visual.props.shinobi_weapons']);
     expect(queryVaultAssets({ provides: 'clip:' })).toHaveLength(1);
     expect(queryVaultAssets({ provides: 'shader:D17' })[0].path).toBe('vault/visual/vfx/godot/cartridge_post.gdshader');
-    expect(queryVaultAssets({ domain: 'music', category: 'patches' })).toHaveLength(11);
+    expect(queryVaultAssets({ domain: 'music', category: 'patches' })).toHaveLength(16);
+    expect(queryVaultAssets({ domain: 'music', category: 'kits' })).toHaveLength(1);
+    expect(queryVaultAssets({ provides: 'music:velvet_cloud' })).toHaveLength(6);
     expect(queryVaultAssets({ domain: 'music', category: 'wavetables' })).toHaveLength(5);
     expect(queryVaultAssets({ provides: 'music:srave' }).map((a) => a.id)).toEqual(['music.patches.rave_supersaw', 'music.patches.rave_wt_lead', 'music.patches.rave_arp_pluck']);
     expect(queryVaultAssets({ text: 'obelisk' }).length).toBeGreaterThan(0);

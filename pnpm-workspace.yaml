@@ -1,8 +1,3 @@
 packages:
   - "packages/*"
   - "tools/*"
-
-# Keep every pnpm write inside the repo (the session may only write under sakugra).
-storeDir: .tools/pnpm-store
-cacheDir: .tools/pnpm-cache
-updateNotifier: false

@@ -1,7 +1,7 @@
 {
   "schema": "sakugra.vault.index/1",
   "generated_by": "@sakugra/asset-vault/node buildVaultFiles",
-  "count": 63,
+  "count": 69,
   "assets": [
     {
       "id": "visual.rigs.shadow_shinobi",
@@ -1849,6 +1849,223 @@
       "summary": "S-rave arp pluck: subtractive patchVersion 2 pulse-morph through the SVF with an MSEG pluck and tension-gated 16th S&H filter.",
       "sha256": "932e998adf5ba401d36566966cfa27ec5169e8632eb4fda189472ab576347cfe",
       "bytes": 2204
+    },
+    {
+      "id": "music.patches.velvet_organ_pad",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/velvet_organ_pad.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:velvet_organ_pad",
+        "music:velvet_cloud",
+        "music:pad",
+        "music:organ_pad",
+        "music:chorus_pad"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "velvet_cloud",
+        "organ_string",
+        "dual_bbd_chorus",
+        "rotary_6_65hz",
+        "dark_fdn"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+      "exports": [
+        "VELVET_CLOUD_VAULT_PATCHES.velvet_organ_pad"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+      "summary": "Velvet Cloud ethereal organ-string pad: 5-voice asymmetric detune (-7.2..+13.5c), 6.65 Hz rotary shimmer, dual-BBD stereo chorus (S/M ~ 0 dB), warm 12 dB ladder + 1-pole rolloff, and dark FDN hall.",
+      "sha256": "0719a359cb53b1e95b5e9ce89be5c8dd7186ac2349a2fcb2fdbeb7d3572d79d6",
+      "bytes": 1593
+    },
+    {
+      "id": "music.patches.velvet_glide_sub",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/velvet_glide_sub.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:velvet_glide_sub",
+        "music:velvet_cloud",
+        "music:sub",
+        "music:sub_bass",
+        "music:808_sub"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "velvet_cloud",
+        "mono_sub",
+        "portamento",
+        "asymmetric_warmth"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+      "exports": [
+        "VELVET_CLOUD_VAULT_PATCHES.velvet_glide_sub"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+      "summary": "Velvet Cloud sustained mono sub-bass: strictly mono (L === R) phase-accumulated sine with asymmetric soft warmth (H2 ~ -17 dB), 235 Hz LPF, and smooth S-curve portamento glide.",
+      "sha256": "673acd9a5a86cdc0747ae65876e9ee21508e7c647547718130330d54812974f4",
+      "bytes": 1429
+    },
+    {
+      "id": "music.patches.velvet_clip_kick",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/velvet_clip_kick.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:velvet_clip_kick",
+        "music:velvet_cloud",
+        "music:kick",
+        "music:trap_kick",
+        "drum:kick"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "velvet_cloud",
+        "mono_kick",
+        "pitch_sweep_172_47",
+        "flat_top_clip"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+      "exports": [
+        "VELVET_CLOUD_VAULT_PATCHES.velvet_clip_kick"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+      "summary": "Velvet Cloud clipped earthquake kick: strictly mono 172 -> 47 Hz two-stage pitch sweep, crisp beater knock, and flat-top soft-hard clipping over 125 ms handing cleanly into the sustained sub.",
+      "sha256": "745bec2564ec6f798f2492303a16b61f72bbc9b6c475921ed7fde30bfd1b4294",
+      "bytes": 1424
+    },
+    {
+      "id": "music.patches.velvet_wide_snare",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/velvet_wide_snare.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:velvet_wide_snare",
+        "music:velvet_cloud",
+        "music:snare",
+        "music:clap",
+        "drum:snare"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "velvet_cloud",
+        "body_205hz",
+        "clap_4tap",
+        "wide_stereo"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+      "exports": [
+        "VELVET_CLOUD_VAULT_PATCHES.velvet_wide_snare"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+      "summary": "Velvet Cloud layered trap snare + wide clap: mono 205 Hz wooden shell body, 4-tap decorrelated wide stereo clap (S/M ~ 0 dB), 2.65/7.2 kHz crisp wires, and tight stereo room bloom.",
+      "sha256": "6b53f18294248ba7712da43ee4d10df3e19f22a6bb2298701a4dcc4946b78c6e",
+      "bytes": 1473
+    },
+    {
+      "id": "music.patches.velvet_trap_hat",
+      "domain": "music",
+      "category": "patches",
+      "path": "vault/music/patches/velvet_trap_hat.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:velvet_trap_hat",
+        "music:velvet_cloud",
+        "music:hihat",
+        "music:hat",
+        "drum:hat"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "velvet_cloud",
+        "inharmonic_6osc",
+        "hpf_3800hz",
+        "closed_roll_open"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+      "exports": [
+        "VELVET_CLOUD_VAULT_PATCHES.velvet_trap_hat"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+      "summary": "Velvet Cloud metallic trap hi-hat: 6-oscillator inharmonic cluster + seeded noise, 4-pole 3.8 kHz HPF, 6.3/12.6 kHz shimmer peaks, supporting closed (42), fast-roll (44), and open (46) modes.",
+      "sha256": "c663003b1fa678b6fa844a5100b5cf7f29384c5f3645bcbe79f604ca47c899d8",
+      "bytes": 1419
+    },
+    {
+      "id": "music.kits.velvet_trap_kit",
+      "domain": "music",
+      "category": "kits",
+      "path": "vault/music/kits/velvet_trap_kit.json",
+      "origin": "deterministic_code",
+      "provides": [
+        "instrument:velvet_trap_kit",
+        "music:velvet_cloud",
+        "music:drum_kit",
+        "music:trap_kit",
+        "drum:kit"
+      ],
+      "tags": [
+        "phase_accumulated",
+        "48k",
+        "velvet_cloud",
+        "gm_map",
+        "kick_snare_hat",
+        "148bpm_halftime"
+      ],
+      "license": "LicenseRef-Sakugra-Studio-Original",
+      "zero_ai_attestation": {
+        "ai_generated_pixels": 0,
+        "ai_generated_samples": 0,
+        "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+      },
+      "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+      "exports": [
+        "VELVET_CLOUD_VAULT_PATCHES.velvet_trap_kit"
+      ],
+      "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+      "summary": "Velvet Cloud unified trap drum kit mapping MIDI 36 (clipped kick), 38/39/40 (wide layered snare/clap), and 42/44/46 (closed/roll/open metallic trap hats).",
+      "sha256": "f5a3c8bd21431aa07ad830ac7d1dd42bf427c7c898b16c0a23daf8bd1cecdbec",
+      "bytes": 1524
     },
     {
       "id": "audio.impacts.sub_drop_85_30",

@@ -9,8 +9,10 @@ import { makeError, type McpToolResult, type ToolCallContext } from '../mcpTools
 import { GLB_SPRITE_TOOL } from '../glbSpriteMcp.ts';
 import { PREVIEW_SUBJECTS } from '../mcpPreviewSprites.ts';
 import { FILM_TOOLS } from './filmTools.ts';
+import { CREATIVE_MCP_TOOLS, handleCreativeMcpTool } from './creativeTools.ts';
 import { nativeHandlers } from './nativeHandlers.ts';
 import { finishArtifactTool } from './receiptMiddleware.ts';
+import { LIVE_WATCH_APP_TOOLS, emitSessionEvent, handleLiveWatchAppTool, ingestToolResultMedia } from './sessionRuntime.ts';
 import { isArgumentObject, validateArgs } from './validateArgs.ts';
 
 export type ToolSurface = 'model' | 'app' | 'power';
@@ -77,6 +79,20 @@ for (const tool of [
       studioJson: (path, body) => studioJson(ctx, path, body),
     }),
   })),
+  ...CREATIVE_MCP_TOOLS.map(({ inputSchema, ...tool }) => defineTool({
+    ...tool,
+    schema: inputSchema,
+    tier: 'free_core',
+    surfaces: ['model', 'app', 'power'],
+    handler: (args, ctx) => handleCreativeMcpTool(tool.name, args, ctx),
+  })),
+  ...LIVE_WATCH_APP_TOOLS.map(({ inputSchema, ...t }) => defineTool({
+    ...t,
+    schema: inputSchema as Record<string, unknown>,
+    tier: 'free_core',
+    surfaces: ['app', 'power'],
+    handler: (args) => handleLiveWatchAppTool(t.name, args),
+  })),
   ...native, ...FILM_TOOLS, ...legacy,
 ]) {
   if (!tool.handler) throw new Error(`Missing MCP handler for ${tool.name}`);
@@ -127,18 +143,67 @@ function normalizeCompatibilityArgs(name: string, args: Record<string, unknown>)
   return args;
 }
 
+const QUIET_APP_TOOLS = new Set(['sakugra_app_watch', 'sakugra_app_media', 'sakugra_app_sessions', 'sakugra_app_pack_thumbs']);
+
 export async function callSakugraPluginTool(name: string, rawArgs: unknown = {}, ctx: ToolCallContext = {}): Promise<McpToolResult> {
   const tool = tools.get(name) ?? aliases.get(name);
   if (!tool) return makeError(`Unknown tool: ${name}`);
+  const emitLive = !QUIET_APP_TOOLS.has(tool.name);
+  let trackedSessionId: unknown = isArgumentObject(rawArgs) ? rawArgs.sessionId : undefined;
   try {
     if (!isArgumentObject(rawArgs)) return makeError('arguments must be an object');
     const args = normalizeCompatibilityArgs(tool.name, rawArgs);
     const problem = validateArgs(tool.schema, args);
     if (problem) return makeError(problem);
+    if (emitLive) {
+      const label = typeof args.idea === 'string' ? args.idea.slice(0, 80) : typeof args.instruction === 'string' ? args.instruction.slice(0, 80) : typeof args.format === 'string' ? `format=${args.format}` : typeof args.kind === 'string' ? `kind=${args.kind}` : '';
+      emitSessionEvent(trackedSessionId, {
+        type: 'tool_start',
+        tool: tool.name,
+        phase: 'starting',
+        progressPct: 10,
+        message: label ? `Running ${tool.name}: ${label}` : `Running ${tool.name}`,
+      });
+      await new Promise<void>((r) => setImmediate(r));
+    }
     const result = await tool.handler(args, ctx);
     const mirror = typeof tool.mirror === 'function' ? tool.mirror(args, result) : tool.mirror === true;
-    return finishArtifactTool(name, args, result, ctx, mirror);
+    const finalResult = await finishArtifactTool(name, args, result, ctx, mirror);
+    if (emitLive) {
+      const resolvedSid = typeof finalResult.structured.sessionId === 'string' ? finalResult.structured.sessionId : trackedSessionId;
+      const media = finalResult.isError ? [] : ingestToolResultMedia(resolvedSid, tool.name, finalResult);
+      const textMsg = finalResult.content.find((b) => b.type === 'text')?.text ?? (finalResult.isError ? 'Tool failed' : `${tool.name} complete`);
+      emitSessionEvent(resolvedSid, {
+        type: finalResult.isError ? 'tool_error' : 'tool_done',
+        tool: tool.name,
+        phase: finalResult.isError ? 'error' : 'done',
+        progressPct: 100,
+        message: textMsg.slice(0, 240),
+        ...(media.length ? { mediaId: media[0].mediaId, mediaKind: media[0].mimeType, passName: media[0].passName } : {}),
+        metrics: {
+          ai_generated_pixels: 0,
+          mediaCount: media.length,
+        },
+      });
+      if (!finalResult.isError && media.length > 0) {
+        (finalResult.structured as Record<string, unknown>).liveMediaIds = media.map((m) => ({
+          mediaId: m.mediaId,
+          passName: m.passName ?? 'frame',
+          mimeType: m.mimeType,
+          label: m.label,
+        }));
+      }
+    }
+    return finalResult;
   } catch (error) {
+    if (emitLive) {
+      emitSessionEvent(trackedSessionId, {
+        type: 'tool_error',
+        tool: tool.name,
+        phase: 'error',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
     return makeError(error instanceof Error ? error.message : String(error));
   }
 }

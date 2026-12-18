@@ -1,0 +1,51 @@
+{
+  "id": "music.kits.velvet_trap_kit",
+  "domain": "music",
+  "category": "kits",
+  "path": "vault/music/kits/velvet_trap_kit.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:velvet_trap_kit",
+    "music:velvet_cloud",
+    "music:drum_kit",
+    "music:trap_kit",
+    "drum:kit"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "velvet_cloud",
+    "gm_map",
+    "kick_snare_hat",
+    "148bpm_halftime"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+  "exports": [
+    "VELVET_CLOUD_VAULT_PATCHES.velvet_trap_kit"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+  "summary": "Velvet Cloud unified trap drum kit mapping MIDI 36 (clipped kick), 38/39/40 (wide layered snare/clap), and 42/44/46 (closed/roll/open metallic trap hats).",
+  "instrument": "velvet_cloud",
+  "patch": {
+    "patchId": "velvet_trap_kit",
+    "sweepStartHz": 172,
+    "bodyHz": 47,
+    "kickHoldSec": 0.125,
+    "drive": 3.2,
+    "snareBodyHz": 205,
+    "clapSpread": 1,
+    "stereoWidth": 1,
+    "roomWet": 0.26,
+    "roomRt60Sec": 0.42,
+    "brightness": 1,
+    "decayScale": 1,
+    "gain": 0.9
+  },
+  "module_sha256": "5b0230036c2bb1a24365d78c588c90781d9ac2dd1d38f4a95079aee7ffbe7d4e"
+}

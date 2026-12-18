@@ -55,11 +55,11 @@ export function renderSakugraWebManifestJson(): string {
   const icon = (src: string, sizes: string, type: string): Record<string, string> => ({ src, sizes, type, purpose: 'any' });
   return `${JSON.stringify(
     {
-      id: '/?desktop=1',
+      id: '/',
       name: 'Sakugra Atelier',
       short_name: 'Sakugra',
       description: 'Zero-AI deterministic animation, sprite, mocap and 60fps cinema atelier.',
-      start_url: '/?desktop=1',
+      start_url: '/',
       scope: '/',
       display: 'standalone',
       background_color: '#0E0D0B',

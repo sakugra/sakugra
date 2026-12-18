@@ -5,6 +5,9 @@
  * per-chat Live Stage Viewer, A/B split wipe comparator, Workflow & Stage Rail, built-in PointerEvent
  * Draw Over stylus pad, plus Style Packs (33 cartridges), Mocap, Director & Sound, and Feedback.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   SAKUGRA_CONCISE_GUIDE,
   STYLE_CARTRIDGES,
@@ -16,6 +19,17 @@ import {
 import { SAKUGRA_APP_SCRIPT } from './mcpAppScript.ts';
 import { SAKUGRA_APP_CSS } from './mcpAppStyles.ts';
 import { FEEDBACK_CATEGORIES } from './ui/feedbackDrawer.ts';
+
+const DEFAULT_BUILT_CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), '../out/mcp-app/liveClient.iife.js');
+
+function resolveMcpAppClientScript(): string {
+  const custom = process.env.SAKUGRA_APP_CLIENT_JS?.trim();
+  const candidates = [custom, DEFAULT_BUILT_CLIENT].filter((p): p is string => Boolean(p));
+  for (const p of candidates) {
+    if (existsSync(p)) return readFileSync(p, 'utf8');
+  }
+  return SAKUGRA_APP_SCRIPT;
+}
 
 export const SAKUGRA_APP_RESOURCE_URI = 'ui://sakugra/atelier.html';
 export const SAKUGRA_APP_MIME_TYPE = 'text/html;profile=mcp-app';
@@ -116,29 +130,35 @@ export function renderSakugraMcpAppHtml(): string {
 <style>${SAKUGRA_APP_CSS}</style>
 </head>
 <body>
-<header class="top"><h1 class="mark">Sakugra <i>Atelier</i></h1><div class="top-meta"><span class="code" id="lv-proof-badge">0 AI pixels</span></div></header>
-<details class="guide"><summary class="eyebrow"><span class="tick"></span>What Sakugra Can Do (5 Tools)</summary><ul class="desc">${SAKUGRA_CONCISE_GUIDE.split('\n').map((l) => `<li>${esc(l.slice(2))}</li>`).join('')}</ul></details>
+<header class="top"><h1 class="mark">Sakugra <i>Atelier</i></h1><div class="top-meta"><span class="lv-live-pill" id="lv-live-pill" data-state="idle">LIVE · READY</span><span class="code" id="lv-proof-badge">0 AI pixels</span></div></header>
+<details class="guide"><summary class="eyebrow"><span class="tick"></span>What Sakugra Can Do (5 Tools) · Live Per-Thread Preview</summary><ul class="desc">${SAKUGRA_CONCISE_GUIDE.split('\n').map((l) => `<li>${esc(l.slice(2))}</li>`).join('')}</ul></details>
 <nav class="tabs" role="tablist">
 ${tabs}
 </nav>
 <section id="tab-live" class="on">
-<div class="lv-thread"><span class="code" id="lv-thread-id">Thread: default</span><button type="button" class="btn sm" id="lv-new-thread">New Thread</button></div>
+<div class="lv-thread"><span class="code" id="lv-thread-id">Thread: default</span><select id="lv-session-pick" class="lv-session-pick" aria-label="Active thread sessions" hidden></select><button type="button" class="btn sm" id="lv-new-thread">New Thread</button></div>
+<div class="lv-progress" id="lv-progress-wrap" hidden><div class="lv-progress-track"><div class="lv-progress-fill" id="lv-progress-fill"></div></div><div class="lv-progress-label" id="lv-progress-label">Waiting for LLM...</div></div>
+<pre class="lv-partial" id="lv-partial-box" hidden></pre>
 <div class="lv-layout">
 <div>
 <div class="lv-stage" id="lv-stage">
 <img id="lv-img-a" class="lv-img" alt="Take A proof" hidden>
+<video id="lv-video" class="lv-video" controls loop playsinline muted hidden></video>
 <div id="lv-clip-b" class="lv-clip" hidden><img id="lv-img-b" class="lv-img" alt="Take B proof"></div>
 <div id="lv-wipe-handle" class="lv-wipe" role="slider" tabindex="0" aria-label="Take A and Take B split wipe" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span class="lv-wipe-knob" aria-hidden="true">A|B</span></div>
 <div class="lv-badges" aria-hidden="true"><span class="lv-tag" id="lv-tag-a" hidden>Take A</span><span class="lv-tag b" id="lv-tag-b" hidden>Take B</span></div>
-<div id="lv-empty" class="lv-empty"><p class="lv-empty-title">Live Stage ready</p><p class="desc">Start a piece below or call sakugra_create in chat. Each thread keeps its own Take A/B proofs, stage rail, and stylus pad.</p></div>
+<div id="lv-empty" class="lv-empty"><p class="lv-empty-title">Live Per-Thread Preview Ready</p><p class="desc">Watch the LLM draw, render AOV passes, apply VFX, and audit Gate 9 audio live inside this chat thread. Multiple threads stay isolated automatically.</p></div>
 <div id="lv-pad-layer" class="lv-pad-layer" hidden><canvas id="lv-guides" class="lv-canvas" aria-hidden="true"></canvas><canvas id="lv-ink" class="lv-canvas" aria-label="Drawing pad"></canvas></div>
 </div>
+<div class="lv-pass-bar" id="lv-pass-bar" role="group" aria-label="Live render passes" hidden></div>
+<div class="lv-audio-bar" id="lv-audio-bar" hidden><audio id="lv-audio" class="mu-audio" controls hidden></audio></div>
 <div class="lv-bar">
 <button type="button" class="btn sm" id="lv-take-a" aria-pressed="true">Take A</button>
 <button type="button" class="btn sm" id="lv-take-b" aria-pressed="false" disabled>Take B</button>
 <button type="button" class="btn sm" id="lv-split-btn" aria-pressed="false" disabled>Split Wipe</button>
 <button type="button" class="btn sm" id="lv-draw-btn" aria-pressed="false">Draw Over</button>
 </div>
+<div class="lv-feed-wrap"><div class="eyebrow"><span class="tick"></span>Live LLM Activity Feed</div><div class="lv-feed" id="lv-feed" aria-live="polite"></div></div>
 <div class="lv-pad-bar" id="lv-pad-bar" hidden>
 <div class="lv-pad-modes" id="lv-pad-modes" role="group" aria-label="Pen mode">
 <button type="button" class="btn sm" data-pad-mode="form" aria-pressed="true">Sketch 3D Form</button>
@@ -299,7 +319,7 @@ ${eyebrow('What is it about')}
 </section>
 <div class="eyebrow status" role="status" aria-live="polite"><span class="tick"></span><span id="sk-status-text">Connecting...</span></div>
 <script type="application/json" id="sk-carts">${cartsJson}</script>
-<script>${SAKUGRA_APP_SCRIPT}</script>
+<script>${resolveMcpAppClientScript()}</script>
 </body>
 </html>
 `;

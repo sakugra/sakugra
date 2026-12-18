@@ -27,6 +27,7 @@
     "@sakugra/pixel-renderer": "workspace:*",
     "@sakugra/rig-core": "workspace:*",
     "@sakugra/sfx-foley": "workspace:*",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "three": "^0.187.0",
     "@sakugra/asset-vault": "workspace:*"
   },

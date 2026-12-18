@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { encodeStereoWav16AtRate } from '@sakugra/sfx-foley/browser';
 import { SRAVE_VAULT_PATCHES } from '../../sfx-foley/src/music/engine/inst/sravePatches.ts';
+import { VELVET_CLOUD_VAULT_PATCHES } from '../../sfx-foley/src/music/engine/inst/velvetCloudSuite.ts';
 import { WAVETABLE_RECIPES } from '../../sfx-foley/src/music/engine/inst/wavetableRecipes.ts';
 import { renderStoneChamberIr, renderSubDrop } from './audio.ts';
 import { renderChuckJawRatchet, renderClutchRatchetClick, renderDcMotorWhine } from './mechanicalAudio.ts';
@@ -38,11 +39,14 @@ function encodeMonoWav16(x: Float32Array, sampleRate: number): Uint8Array {
   return out;
 }
 
-/** Code payload embedded in a recipe JSON: S-rave wavetable `recipe` or patch `instrument` + `patch`. */
+/** Code payload embedded in a recipe JSON: wavetable `recipe` or vaulted patch/kit `instrument` + `patch`. */
 function assetPayload(a: VaultAsset): Record<string, unknown> {
   const name = a.id.slice(a.id.lastIndexOf('.') + 1);
   if (a.category === 'wavetables' && Object.hasOwn(WAVETABLE_RECIPES, name)) return { recipe: WAVETABLE_RECIPES[name] };
   if (a.category === 'patches' && Object.hasOwn(SRAVE_VAULT_PATCHES, name)) return { ...SRAVE_VAULT_PATCHES[name as keyof typeof SRAVE_VAULT_PATCHES] };
+  if ((a.category === 'patches' || a.category === 'kits') && Object.hasOwn(VELVET_CLOUD_VAULT_PATCHES, name)) {
+    return { ...VELVET_CLOUD_VAULT_PATCHES[name as keyof typeof VELVET_CLOUD_VAULT_PATCHES] };
+  }
   return {};
 }
 

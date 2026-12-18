@@ -33,6 +33,8 @@ export interface BlenderCyclesPassConfig {
   readonly samples: number;
   readonly seed: number;
   readonly useDenoise: boolean;
+  /** Disable AMD HIP-RT hardware raytracing by default (`false`) to avoid RDNA 4 `GFX1201` memory faults. */
+  readonly useHiprt?: boolean;
   readonly maxBounces: number;
   readonly transmissionBounces: number;
   readonly volumeBounces: number;
@@ -110,6 +112,7 @@ export const DEFAULT_CYCLES_PASS_CONFIG: BlenderCyclesPassConfig = {
   samples: 64,
   seed: 1337,
   useDenoise: false,
+  useHiprt: false,
   maxBounces: 12,
   transmissionBounces: 12,
   volumeBounces: 2,
@@ -133,6 +136,7 @@ export function normalizeCyclesPassConfig(
     samples: Math.max(1, Math.round(partial?.samples ?? DEFAULT_CYCLES_PASS_CONFIG.samples)),
     seed: Math.trunc(partial?.seed ?? DEFAULT_CYCLES_PASS_CONFIG.seed),
     useDenoise: partial?.useDenoise ?? DEFAULT_CYCLES_PASS_CONFIG.useDenoise,
+    useHiprt: partial?.useHiprt ?? false,
     maxBounces: Math.max(1, Math.round(partial?.maxBounces ?? DEFAULT_CYCLES_PASS_CONFIG.maxBounces)),
     transmissionBounces: Math.max(
       0,
@@ -236,6 +240,8 @@ export function buildBlenderCyclesScript(opts: BuildBlenderCyclesScriptOptions =
     '        if hip_devices:',
     '            for d in prefs.devices:',
     '                d.use = (getattr(d, "type", "") == "HIP")',
+    `            if hasattr(prefs, "use_hiprt"):`,
+    `                prefs.use_hiprt = bool(cycles_cfg.get("useHiprt", ${cfg.useHiprt ? 'True' : 'False'}))`,
     '            scn.cycles.device = "GPU"',
     '            active_device = "HIP"',
     '        else:',

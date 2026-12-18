@@ -40,19 +40,22 @@ export interface LoadedVaultAudioAssets {
   readonly recordsById: ReadonlyMap<string, VaultIndexAssetRecord>;
 }
 
-const DEFAULT_REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_REPO_ROOT = resolve(HERE, '../../../..');
 
-/** Resolve the monorepo root containing `vault/index.json`. */
+/** Resolve the monorepo root containing `vault/index.json` (works in both source layout and standalone `bin/` bundle). */
 export function resolveVaultRepoRoot(explicitRoot?: string): string {
-  if (explicitRoot && existsSync(join(explicitRoot, 'vault', 'index.json'))) {
-    return explicitRoot;
-  }
-  if (existsSync(join(DEFAULT_REPO_ROOT, 'vault', 'index.json'))) {
-    return DEFAULT_REPO_ROOT;
-  }
-  const cwd = process.cwd();
-  if (existsSync(join(cwd, 'vault', 'index.json'))) {
-    return cwd;
+  const candidates = [
+    explicitRoot,
+    process.env.SAKUGRA_REPO_ROOT,
+    resolve(HERE, '..'),
+    resolve(HERE, '../..'),
+    resolve(HERE, '../../..'),
+    DEFAULT_REPO_ROOT,
+    process.cwd(),
+  ];
+  for (const c of candidates) {
+    if (c && existsSync(join(c, 'vault', 'index.json'))) return c;
   }
   return DEFAULT_REPO_ROOT;
 }

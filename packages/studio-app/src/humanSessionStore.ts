@@ -51,10 +51,16 @@ export function allocateNewSessionId(): string {
   return id.slice(0, MAX_SESSION_ID_LEN);
 }
 
-/** Resolve a session id; when `allowAutoNew` is true, `'new'` generates a fresh unique id. */
+/** Resolve a session id; when `allowAutoNew` is true, `'new'` generates a fresh unique id, and omitting `sessionId` when `'default'` already holds an active piece also isolates into a fresh thread id. */
 export function resolveSessionId(raw: unknown, allowAutoNew = false): string {
   if (allowAutoNew && typeof raw === 'string' && raw.trim().toLowerCase() === 'new') {
     return allocateNewSessionId();
+  }
+  if (allowAutoNew && (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === ''))) {
+    const existingDefault = sessions.get(DEFAULT_SESSION_ID);
+    if (existingDefault && existingDefault.idea.trim().length > 0) {
+      return allocateNewSessionId();
+    }
   }
   return normalizeSessionId(raw);
 }

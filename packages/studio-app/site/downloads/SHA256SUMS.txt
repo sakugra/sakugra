@@ -1,3 +1,0 @@
-fb2a7368609854b4ef0a4350f3196ac4c27ec10b93ed1598cd99a1cc3c45ff52  sakugra-studio-linux-x64.tar.gz
-4efb3916aae7049a4bdbc82fe8cdb56c964b18d6a81659a28662672373932f81  sakugra-studio-win32-x64.zip
-b58f1d5ef37da22acc719b85dbe90b034cb18b19094a10fd528a68042c90caa4  sakugra-studio-darwin-universal.tar.gz

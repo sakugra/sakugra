@@ -9,25 +9,42 @@ export const EXPORT_FORMATS = ['png', 'mp4', 'sprite_sheet', 'music_video', 'aud
 
 const str = { type: 'string' } as const;
 const dial = { type: 'number', minimum: 0, maximum: 100 } as const;
-const sessionIdProp = { type: 'string', maxLength: 64, description: 'Optional thread session id (defaults to "default"; pass "new" in sakugra_create for a fresh isolated thread).' } as const;
+const LIVE_PREVIEW_META: Record<string, unknown> = {
+  ui: { resourceUri: SAKUGRA_APP_RESOURCE_URI },
+  'com.google.antigravity/ui': {
+    entrypoints: [{ type: 'aux_pane', title: 'Sakugra Atelier' }],
+  },
+};
+
+const VIEWER_META: Record<string, unknown> = {
+  ui: { resourceUri: SAKUGRA_APP_RESOURCE_URI },
+  'com.google.antigravity/ui': {
+    entrypoints: [
+      { type: 'aux_pane', title: 'Sakugra Atelier' },
+      { type: 'global', title: 'Sakugra Atelier' },
+    ],
+  },
+};
+
+const sessionIdProp = { type: 'string', maxLength: 64, description: 'Thread session id. sakugra_create auto-mints a fresh isolated session id when omitted; pass the returned sessionId on follow-up calls in the same thread.' } as const;
 const pickOf = (values: readonly string[]): Record<string, unknown> => ({ type: 'string', enum: [...values] });
 const tool = (
   name: string,
   description: string,
   properties: Record<string, unknown>,
   required: string[] = [],
-  _meta?: Record<string, unknown>,
+  _meta: Record<string, unknown> = LIVE_PREVIEW_META,
 ) => ({
   name,
   description,
   inputSchema: { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false } as Record<string, unknown>,
-  ...(_meta ? { _meta } : {}),
+  _meta,
 });
 
 export const HUMAN_MCP_TOOLS = [
-  tool('sakugra_create', 'Start a new piece from an idea. Makes a faithful Take A and a bolder Take B to choose between.', {
+  tool('sakugra_create', 'Start a new piece from an idea. Makes a faithful Take A and a bolder Take B to choose between and streams live into the per-thread preview.', {
     idea: { type: 'string', minLength: 1 }, workflow: pickOf(SAKUGRA_WORKFLOW_KINDS), style: { type: 'string', description: 'Style id or code such as B10.' },
-    aspect: pickOf(Object.keys(ASPECTS)), grit: dial, sketchDoc: { type: 'object' }, soundBrief: { type: 'object', description: 'Music for the piece: { arc, mood?, durationFrames?, seed? } writes a standalone 8-bar tune (classic, somber or aggressive). Add sonicCartridge, anchors or snapToPicture for a picture cue with a drop.' }, sessionId: sessionIdProp,
+    aspect: pickOf(Object.keys(ASPECTS)), grit: dial, sketchDoc: { type: 'object' }, soundBrief: { type: 'object', description: 'Music for the piece: { arc, mood?, durationFrames?, seed? } writes a standalone tune (classic, somber or aggressive). Add sonicCartridge, anchors or snapToPicture for a picture cue with a drop.' }, sessionId: sessionIdProp,
   }, ['idea']),
   tool('sakugra_adjust', 'Change the current piece using the words the user said, for example "moodier wet night" or "less busy".', {
     shotId: str, instruction: { type: 'string', minLength: 1 }, pick: pickOf(['A', 'B']), grit: dial, detail: dial,
@@ -53,11 +70,9 @@ export const HUMAN_MCP_TOOLS = [
   }, ['format']),
   tool(
     'sakugra_viewer',
-    'Open or check the attached Sakugra Atelier Live Viewer tab or optional desktop window. All arguments are optional.',
+    'Open or check the attached per-thread Sakugra Atelier Live Preview tab. All arguments are optional.',
     { action: pickOf(['open', 'status', 'mode']), uiMode: pickOf(['viewer', 'workbench']), sessionId: sessionIdProp },
     [],
-    {
-      ui: { resourceUri: SAKUGRA_APP_RESOURCE_URI },
-    },
+    VIEWER_META,
   ),
 ];

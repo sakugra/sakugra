@@ -1,0 +1,47 @@
+{
+  "id": "music.patches.velvet_wide_snare",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/velvet_wide_snare.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:velvet_wide_snare",
+    "music:velvet_cloud",
+    "music:snare",
+    "music:clap",
+    "drum:snare"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "velvet_cloud",
+    "body_205hz",
+    "clap_4tap",
+    "wide_stereo"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+  "exports": [
+    "VELVET_CLOUD_VAULT_PATCHES.velvet_wide_snare"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+  "summary": "Velvet Cloud layered trap snare + wide clap: mono 205 Hz wooden shell body, 4-tap decorrelated wide stereo clap (S/M ~ 0 dB), 2.65/7.2 kHz crisp wires, and tight stereo room bloom.",
+  "instrument": "velvet_cloud",
+  "patch": {
+    "patchId": "velvet_wide_snare",
+    "snareBodyHz": 205,
+    "clapSpread": 1,
+    "stereoWidth": 1,
+    "roomWet": 0.26,
+    "roomRt60Sec": 0.42,
+    "decayScale": 1,
+    "brightness": 1,
+    "gain": 0.86
+  },
+  "module_sha256": "5b0230036c2bb1a24365d78c588c90781d9ac2dd1d38f4a95079aee7ffbe7d4e"
+}

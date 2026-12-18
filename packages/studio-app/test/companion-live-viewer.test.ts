@@ -4,7 +4,6 @@
  * and the 'Advanced Workbench (Beta)' toggle (any Mode 2-4 `cfStudio.open(id)` switches to the Workbench).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DESKTOP_WINDOW_SIZE, planWindow } from '../src/desktop/desktopApp.ts';
 import { detailStopLabel, initialUiMode, opensWorkbench, tickerLine, tunedLlmPrompt } from '../src/ui/companionChrome.ts';
 import { edgeInstalled, openStudio, type Studio } from './helpers/studioBrowser.ts';
 
@@ -12,21 +11,10 @@ import { edgeInstalled, openStudio, type Studio } from './helpers/studioBrowser.
 type Any = any;
 
 describe('Companion Live Viewer: pure helpers', () => {
-  const linux = (url: string, windowSize?: string) =>
-    planWindow(url, { configDir: '/cfg', platform: 'linux', env: { PATH: '/usr/bin' }, exists: (p) => p === '/usr/bin/chromium', windowSize }).args;
-
-  it('desktop window opens as a 560x820 companion; ?beta=1 / ?workbench=1 and DesktopOptions.windowSize override it', () => {
-    expect(DESKTOP_WINDOW_SIZE).toBe('560,820');
-    expect(linux('http://127.0.0.1:1/?desktop=1')).toContain('--window-size=560,820');
-    expect(linux('http://127.0.0.1:1/?desktop=1&beta=1')).toContain('--window-size=1440,900');
-    expect(linux('http://127.0.0.1:1/?workbench=1')).toContain('--window-size=1440,900');
-    expect(linux('http://127.0.0.1:1/?desktop=1', '800,600')).toContain('--window-size=800,600');
-  });
-
   it('defaults to companion unless ?beta=1 or ?workbench=1 is explicitly in the URL', () => {
-    expect(initialUiMode('?desktop=1', null)).toBe('companion');
-    expect(initialUiMode('?desktop=1', '0')).toBe('companion');
-    expect(initialUiMode('?desktop=1&beta=1', null)).toBe('workbench');
+    expect(initialUiMode('', null)).toBe('companion');
+    expect(initialUiMode('', '0')).toBe('companion');
+    expect(initialUiMode('?beta=1', null)).toBe('workbench');
     expect(initialUiMode('?workbench=1', null)).toBe('workbench');
     expect(initialUiMode('', '1')).toBe('companion');
     for (const id of ['rig', 'forge', 'curves', 'portrait', 'stage', 'cuts', 'review', 'export', 'web']) expect(opensWorkbench(id), id).toBe(true);
@@ -54,10 +42,11 @@ describe.runIf(edgeInstalled())('Companion Live Viewer E2E (560x820)', () => {
 
   beforeAll(async () => {
     s = await openStudio({ name: 'companion', viewport: { width: 560, height: 820 } });
-    await s.page.goto(`${s.server.url}?desktop=1`, { waitUntil: 'load' });
-    await s.page.waitForFunction(() => (globalThis as Any).cfStudio?.workspace === 'monitor' && (globalThis as Any).cfStudio?.app?.api?.connected === true, undefined, {
+    await s.page.goto(`${s.server.url}`, { waitUntil: 'load' });
+    await s.page.waitForFunction(() => (globalThis as Any).cfStudio?.app?.api?.connected === true, undefined, {
       timeout: 60000,
     });
+    await s.page.evaluate(() => (globalThis as Any).cfStudio.open('monitor'));
   });
 
   afterAll(async () => {

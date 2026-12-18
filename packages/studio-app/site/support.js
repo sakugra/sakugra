@@ -1,14 +1,12 @@
-// Sakugra site support: the Feedback modal on every page, plus OS-aware downloads and the purchase
-// receipt on download.html. Nothing is sent from here: the visitor copies the report, or opens a
-// prefilled issue / email. The only request is a same-origin read of SHA256SUMS.txt.
+// Sakugra site support: the Feedback modal on every page. Nothing is sent automatically:
+// the visitor copies the report, or opens a prefilled GitHub issue or email.
 (() => {
   const EMAIL = 'sakugrahelp@gmail.com';
-  const ISSUES = 'https://github.com/sakugra/sakugra-mcp/issues/new';
-  const CATS = [['bug', 'Bug'], ['install_help', 'Install / purchase help'], ['feature', 'Style request'], ['visual_polish', 'General polish']];
+  const ISSUES = 'https://github.com/sakugra/sakugra/issues/new';
+  const CATS = [['bug', 'Bug'], ['install_help', 'Setup / MCP help'], ['feature', 'Style or VFX request'], ['visual_polish', 'General polish']];
   const ua = navigator.userAgent;
   const os = /Windows/i.test(ua) ? 'win32' : /Macintosh|Mac OS X|iPhone|iPad/i.test(ua) ? 'darwin' : /Linux|X11|CrOS/i.test(ua) ? 'linux' : 'unknown';
   const OS_NAME = { win32: 'Windows', darwin: 'macOS', linux: 'Linux', unknown: 'an unknown system' };
-  // Clip by encoded length (non-ASCII grows up to 9x) and never leave half a surrogate pair.
   const q = (s, max) => {
     let t = s.slice(0, max);
     for (;;) {
@@ -18,7 +16,6 @@
     }
   };
 
-  // ---------------------------------------------------------------- feedback
   let dlg = null;
   const build = () => {
     dlg = document.createElement('dialog');
@@ -68,7 +65,7 @@
     });
   };
   const open = (e) => {
-    if (typeof HTMLDialogElement !== 'function') return; // very old browser: the mailto href still works
+    if (typeof HTMLDialogElement !== 'function') return;
     e?.preventDefault();
     if (!dlg) build();
     dlg.__refresh();
@@ -76,29 +73,4 @@
     dlg.querySelector('#fb-msg').focus();
   };
   for (const t of document.querySelectorAll('[data-feedback-open]')) t.addEventListener('click', open);
-
-  // ---------------------------------------------------------------- downloads
-  const dl = document.querySelector('[data-downloads]');
-  if (!dl) return;
-  const mine = dl.querySelector(`[data-os="${os}"]`);
-  if (mine) {
-    mine.classList.add('is-mine');
-    mine.querySelector('.btn')?.classList.replace('btn-line', 'btn-primary');
-    dl.prepend(mine);
-  }
-  const label = document.querySelector('[data-os-label]');
-  if (label) label.textContent = mine ? `Looks like ${OS_NAME[os]}: your download is first.` : 'Pick your system below.';
-  const base = dl.dataset.base || '';
-  if (base.startsWith('/')) {
-    fetch(`${base}SHA256SUMS.txt`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.text() : ''))
-      .then((text) => {
-        for (const line of text.split('\n')) {
-          const [hash, file] = line.trim().split(/\s+/);
-          const cell = file && /^[0-9a-f]{64}$/.test(hash) ? dl.querySelector(`[data-sum="${file.replace(/[^a-z0-9.-]/gi, '')}"]`) : null;
-          if (cell) cell.textContent = hash;
-        }
-      })
-      .catch(() => {});
-  }
 })();

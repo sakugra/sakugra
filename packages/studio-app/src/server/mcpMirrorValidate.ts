@@ -1,4 +1,4 @@
-/** Shape check for an `mcp_render` event pushed to a running Desktop Studio: only a real PNG whose SHA-256 matches and that claims 0 AI pixels is re-broadcast. */
+/** Shape check for an `mcp_render` event pushed to a live studio server: only a real PNG whose SHA-256 matches and claims 0 AI pixels is re-broadcast. */
 import { sha256Hex } from '@sakugra/contracts';
 
 const ID = /^[a-z][a-z0-9_]{0,63}$/;
@@ -6,7 +6,6 @@ const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** ~24 MB of PNG: a 4K poster fits, a runaway payload does not. */
 const MAX_PNG_B64 = 32 * 1024 * 1024;
 
-// a type alias (not an interface) so it stays assignable to the server's Record<string, unknown> events
 export type McpRenderMessage = {
   type: 'mcp_render';
   tool: string;

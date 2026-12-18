@@ -80,7 +80,9 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
   if (!isPathInside(containRoot, exportRoot) || exportRoot === containRoot) throw new Error(`export root ${exportRoot} must be a directory inside ${containRoot}`);
   const vendorRoot = resolve(options.vendorRoot ?? DEFAULT_VENDOR_ROOT), token = options.token ?? randomBytes(32).toString('hex');
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) throw new Error('token must be 32 to 128 URL-safe characters');
-  const tokenBytes = Buffer.from(token, 'utf8'), buildId = (await import('../desktop/desktopApp.ts')).computeStudioBuildId(appRoot);
+  const tokenBytes = Buffer.from(token, 'utf8');
+  const idxPath = join(appRoot, 'index.html');
+  const buildId = existsSync(idxPath) ? sha256Hex(readFileSync(idxPath)).slice(0, 12) : 'dev';
   const runGate = options.runGate ?? runGateCli, hashRecipe = options.hashRecipe ?? nodeHashRecipe, maxBody = options.maxBodyBytes ?? MAX_BODY_BYTES;
   const sses = new Set<ServerResponse>();
   let lastStageDoc: StageSceneDoc | null = null;

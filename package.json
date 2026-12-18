@@ -1,7 +1,7 @@
 {
   "name": "sakugra",
-  "private": true,
-  "version": "0.0.0",
+  "private": false,
+  "version": "3.0.0",
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "engines": {
@@ -20,5 +20,9 @@
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-or-later",
+  "bin": {
+    "sakugra": "./bin/sakugra-mcp.mjs",
+    "sakugra-mcp": "./bin/sakugra-mcp.mjs"
+  }
 }

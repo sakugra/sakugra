@@ -111,6 +111,15 @@ const sravePatch = (name: string, module: string, provides: string[], tags: stri
   source: M1B, exports: [`SRAVE_VAULT_PATCHES.${name}`], module_source: `${INST}/${module}`, summary,
 });
 
+const VC = 'Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)';
+
+/** Vaulted Velvet Cloud patch or drum kit from `velvetCloudSuite.ts`. */
+const velvetCloudAsset = (category: 'patches' | 'kits', name: string, provides: string[], tags: string[], summary: string): VaultAsset => ({
+  id: `music.${category}.${name}`, domain: 'music', category, path: `vault/music/${category}/${name}.json`, origin: 'deterministic_code',
+  provides: [`instrument:${name}`, 'music:velvet_cloud', ...provides], tags: ['phase_accumulated', '48k', 'velvet_cloud', ...tags], license: STUDIO, zero_ai_attestation: DSP,
+  source: VC, exports: [`VELVET_CLOUD_VAULT_PATCHES.${name}`], module_source: `${INST}/velvetCloudSuite.ts`, summary,
+});
+
 export const VAULT_CATALOG: readonly VaultAsset[] = [
   // ---- visual/rigs
   recipe('visual', 'rigs', 'shadow_shinobi', { source: P2, module: 'p2/rig.ts', exports: ['p2.shinobiRig', 'p2.SHINOBI_SHAPE', 'p2.SOCKET'], provides: ['rig:shinobi', 'rig:humanoid', 'attire:shinobi'], tags: ['welded_attire', 'sockets'], summary: 'Welded rig-core humanoid with shinobi attire, hilt/sheath/hand sockets and its own ramp palette.' }),
@@ -296,6 +305,13 @@ export const VAULT_CATALOG: readonly VaultAsset[] = [
   sravePatch('rave_supersaw', 'supersawV2.ts', ['music:supersaw', 'music:rave_lead', 'music:lead'], ['unison_16', 'jp8k', 'zdf_ladder', 'mpe'], 'S-rave anthem: 16-voice JP-8000 supersaw v2, 0.7 side width, mono sub, ladder cutoff breathing on a 1-bar LFO, MPE timbre -> detune.'),
   sravePatch('rave_wt_lead', 'wavetable.ts', ['music:wavetable', 'music:rave_lead', 'music:lead'], ['wavetable:hyper_saw_morph', 'phase_warp_bend', 'zdf_ladder', 'mpe'], 'S-rave wavetable lead on hyper_saw_morph: env-swept morph, bend warp, 5-voice super_exp unison, macro-gated 8th-note vibrato.'),
   sravePatch('rave_arp_pluck', 'subtractive.ts', ['music:arp', 'music:pluck', 'music:rave_arp'], ['patch_version_2', 'svf2', 'mseg'], 'S-rave arp pluck: subtractive patchVersion 2 pulse-morph through the SVF with an MSEG pluck and tension-gated 16th S&H filter.'),
+  // ---- music/patches & music/kits (Velvet Cloud DSP-modeled suite)
+  velvetCloudAsset('patches', 'velvet_organ_pad', ['music:pad', 'music:organ_pad', 'music:chorus_pad'], ['organ_string', 'dual_bbd_chorus', 'rotary_6_65hz', 'dark_fdn'], 'Velvet Cloud ethereal organ-string pad: 5-voice asymmetric detune (-7.2..+13.5c), 6.65 Hz rotary shimmer, dual-BBD stereo chorus (S/M ~ 0 dB), warm 12 dB ladder + 1-pole rolloff, and dark FDN hall.'),
+  velvetCloudAsset('patches', 'velvet_glide_sub', ['music:sub', 'music:sub_bass', 'music:808_sub'], ['mono_sub', 'portamento', 'asymmetric_warmth'], 'Velvet Cloud sustained mono sub-bass: strictly mono (L === R) phase-accumulated sine with asymmetric soft warmth (H2 ~ -17 dB), 235 Hz LPF, and smooth S-curve portamento glide.'),
+  velvetCloudAsset('patches', 'velvet_clip_kick', ['music:kick', 'music:trap_kick', 'drum:kick'], ['mono_kick', 'pitch_sweep_172_47', 'flat_top_clip'], 'Velvet Cloud clipped earthquake kick: strictly mono 172 -> 47 Hz two-stage pitch sweep, crisp beater knock, and flat-top soft-hard clipping over 125 ms handing cleanly into the sustained sub.'),
+  velvetCloudAsset('patches', 'velvet_wide_snare', ['music:snare', 'music:clap', 'drum:snare'], ['body_205hz', 'clap_4tap', 'wide_stereo'], 'Velvet Cloud layered trap snare + wide clap: mono 205 Hz wooden shell body, 4-tap decorrelated wide stereo clap (S/M ~ 0 dB), 2.65/7.2 kHz crisp wires, and tight stereo room bloom.'),
+  velvetCloudAsset('patches', 'velvet_trap_hat', ['music:hihat', 'music:hat', 'drum:hat'], ['inharmonic_6osc', 'hpf_3800hz', 'closed_roll_open'], 'Velvet Cloud metallic trap hi-hat: 6-oscillator inharmonic cluster + seeded noise, 4-pole 3.8 kHz HPF, 6.3/12.6 kHz shimmer peaks, supporting closed (42), fast-roll (44), and open (46) modes.'),
+  velvetCloudAsset('kits', 'velvet_trap_kit', ['music:drum_kit', 'music:trap_kit', 'drum:kit'], ['gm_map', 'kick_snare_hat', '148bpm_halftime'], 'Velvet Cloud unified trap drum kit mapping MIDI 36 (clipped kick), 38/39/40 (wide layered snare/clap), and 42/44/46 (closed/roll/open metallic trap hats).'),
   // ---- audio
   {
     id: 'audio.impacts.sub_drop_85_30', domain: 'audio', category: 'impacts', path: 'vault/audio/impacts/sub_drop_85_30_mono_48k16.wav', origin: 'deterministic_dsp',

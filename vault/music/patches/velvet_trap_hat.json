@@ -1,0 +1,44 @@
+{
+  "id": "music.patches.velvet_trap_hat",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/velvet_trap_hat.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:velvet_trap_hat",
+    "music:velvet_cloud",
+    "music:hihat",
+    "music:hat",
+    "drum:hat"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "velvet_cloud",
+    "inharmonic_6osc",
+    "hpf_3800hz",
+    "closed_roll_open"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+  "exports": [
+    "VELVET_CLOUD_VAULT_PATCHES.velvet_trap_hat"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+  "summary": "Velvet Cloud metallic trap hi-hat: 6-oscillator inharmonic cluster + seeded noise, 4-pole 3.8 kHz HPF, 6.3/12.6 kHz shimmer peaks, supporting closed (42), fast-roll (44), and open (46) modes.",
+  "instrument": "velvet_cloud",
+  "patch": {
+    "patchId": "velvet_trap_hat",
+    "hatMode": "closed",
+    "brightness": 1,
+    "stereoWidth": 0.72,
+    "decayScale": 1,
+    "gain": 0.72
+  },
+  "module_sha256": "5b0230036c2bb1a24365d78c588c90781d9ac2dd1d38f4a95079aee7ffbe7d4e"
+}

@@ -112,4 +112,9 @@ export async function buildApp(outDir: string = APP_DIR): Promise<void> {
   const r = await runProc(process.execPath, [vite, 'build', '--config', join(PKG_ROOT, 'vite.config.ts'), '--outDir', outDir, '--emptyOutDir', '--bypass-lock'], { cwd: PKG_ROOT, timeoutMs: 300000 });
   if (r.error || r.code !== 0) throw new Error(`vite build failed: ${r.error ?? (r.stderr || r.stdout).trim().slice(-600)}`);
   if (!existsSync(join(outDir, 'index.html'))) throw new Error(`vite build produced no index.html in ${outDir}`);
+  const mcpBuild = join(PKG_ROOT, 'scripts', 'buildMcpApp.ts');
+  if (existsSync(mcpBuild)) {
+    const mr = await runProc(process.execPath, [mcpBuild], { cwd: PKG_ROOT, timeoutMs: 120000 });
+    if (mr.error || mr.code !== 0) throw new Error(`mcp app build failed: ${mr.error ?? (mr.stderr || mr.stdout).trim().slice(-400)}`);
+  }
 }

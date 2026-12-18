@@ -1,8 +1,6 @@
-/** The 7 plain-English MCP verbs and their approval loop. The Live Viewer mirror is optional. */
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+/** The 7 plain-English MCP verbs and their approval loop, synced to per-thread Live Preview. */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   COMPANION_ENVIRONMENT_MODES,
   SAKUGRA_WORKFLOW_KINDS,
@@ -412,13 +410,16 @@ async function importAsset(args: Record<string, unknown>, deps: HumanVerbDeps): 
       const status = await deps.studioJson('api/bridge/status');
       return reply(
         { kind: 'blender', ok: true, sessionId: session.id, viewerRunning: status !== null, status },
-        status ? `Blender link: last frame received ${String(status.lastAssetName ?? 'none yet')}.` : 'The desktop Live Viewer is not running, so there is no Blender link. Open it with sakugra_viewer.',
+        status ? `Blender link: last frame received ${String(status.lastAssetName ?? 'none yet')}.` : 'No Blender bridge session is connected yet. Run `node packages/studio-app/src/cli.ts serve` or install the Blender 5.3 Live Co-Work add-on to push live frames.',
       );
     }
     case 'mocap':
       return tag(await deps.dispatch('sakugra_direct_human_mocap', { ...(idea ? { idea } : {}), ...(args.mode ? { mode: args.mode } : {}) }));
-    case 'audio':
-      return path ? tag(await deps.dispatch('sakugra_motion_audio_plate', /\.mp4$/i.test(path) ? { mp4RelPath: path } : { wavRelPath: path })) : makeError('path to a .wav or .mp4 file inside the project is required');
+    case 'audio': {
+      if (!path) return makeError('path to a .wav or .mp4 file inside the project is required');
+      const slug = path.replaceAll('\\', '/').split('/').pop()?.replace(/\.(wav|mp4)$/i, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^[_-]+|[_-]+$/g, '').slice(0, 64) || 'audio_audit';
+      return tag(await deps.dispatch('sakugra_motion_audio_plate', /\.mp4$/i.test(path) ? { mp4RelPath: path, name: slug } : { wavRelPath: path, name: slug }));
+    }
     case 'take':
       return handleImportMusicTake(session, args, deps.ctx);
     default:
@@ -491,19 +492,10 @@ async function viewer(args: Record<string, unknown>, deps: HumanVerbDeps): Promi
   const running = (await deps.studioJson('api/healthz')) !== null;
   const target = running ? studioMirrorTarget(deps.ctx) : null;
   const url = target ? `${target.url}${args.uiMode === 'workbench' ? '?workbench=1' : ''}` : null;
-  let starting = false;
-  if (!running && action === 'open') {
-    const cli = fileURLToPath(new URL('./cli.ts', import.meta.url));
-    if (existsSync(cli)) {
-      spawn(process.execPath, [cli, 'desktop'], { detached: true, stdio: 'ignore' }).unref();
-      starting = true;
-    }
-  }
+  const starting = false;
   const message = url
-    ? `Attached Sakugra Live Viewer tab ready (thread ${session.id}). Desktop Studio is also running at ${url}.`
-    : starting
-      ? `Attached Sakugra Live Viewer tab ready (thread ${session.id}). Starting the optional desktop Studio window.`
-      : `Attached Sakugra Live Viewer tab ready (thread ${session.id}). Everything works right in this tab without the desktop window.`;
+    ? `Attached Sakugra Live Preview tab ready (thread ${session.id}). Optional local web studio is also reachable at ${url}.`
+    : `Attached Sakugra Live Preview tab ready (thread ${session.id}). Everything streams live inside this chat thread.`;
   const takePngs: Uint8Array[] = [];
   const proofA = session.takeProofs.A;
   const proofB = session.takeProofs.B;

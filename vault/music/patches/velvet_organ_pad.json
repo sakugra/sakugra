@@ -1,0 +1,51 @@
+{
+  "id": "music.patches.velvet_organ_pad",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/velvet_organ_pad.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:velvet_organ_pad",
+    "music:velvet_cloud",
+    "music:pad",
+    "music:organ_pad",
+    "music:chorus_pad"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "velvet_cloud",
+    "organ_string",
+    "dual_bbd_chorus",
+    "rotary_6_65hz",
+    "dark_fdn"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+  "exports": [
+    "VELVET_CLOUD_VAULT_PATCHES.velvet_organ_pad"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+  "summary": "Velvet Cloud ethereal organ-string pad: 5-voice asymmetric detune (-7.2..+13.5c), 6.65 Hz rotary shimmer, dual-BBD stereo chorus (S/M ~ 0 dB), warm 12 dB ladder + 1-pole rolloff, and dark FDN hall.",
+  "instrument": "velvet_cloud",
+  "patch": {
+    "patchId": "velvet_organ_pad",
+    "brightness": 1,
+    "stereoWidth": 1.05,
+    "detuneScale": 1,
+    "shimmerDepth": 1,
+    "chorusWet": 0.78,
+    "roomWet": 0.34,
+    "roomRt60Sec": 0.9,
+    "attackSec": 0.045,
+    "releaseSec": 0.18,
+    "tapeCents": -4,
+    "gain": 0.78
+  },
+  "module_sha256": "5b0230036c2bb1a24365d78c588c90781d9ac2dd1d38f4a95079aee7ffbe7d4e"
+}

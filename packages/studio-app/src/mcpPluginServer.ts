@@ -100,7 +100,7 @@ export function startSakugraPluginStdioServer(ctx: ToolCallContext = {}): void {
 }
 
 function isMain(): boolean {
-  // The name check keeps a bundle that inlines this module (sakugra-studio.mjs) from auto-starting stdio.
+  // The name check keeps a bundled CLI entrypoint from auto-starting stdio on import.
   if (!process.argv[1] || !/mcpPluginServer\.[cm]?[jt]s$/.test(process.argv[1])) return false;
   try {
     return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));

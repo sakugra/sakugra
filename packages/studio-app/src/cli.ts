@@ -9,8 +9,6 @@
  *   node packages/studio-app/src/cli.ts serve [--port <n>] [--export-root <dir>] [--no-build]
  *   node packages/studio-app/src/cli.ts mcp [--export-root <dir>]
  *   node packages/studio-app/src/cli.ts agent <tool> ['<json-args>'] [--export-root <dir>]
- *   node packages/studio-app/src/cli.ts desktop [--port <n>] [--headless-check] [--foreground|--daemon] [--no-build] [--json]
- *   node packages/studio-app/src/cli.ts desktop-install [--prefix <dir>] [--uninstall] [--json]
  *
  * A recipe is an id from `list`, optionally with parameters: `tracer?keys=8&weapon=0`.
  * `hash` prints the SHA-256 of every file as one JSON object (gate 2 parses it).
@@ -19,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { type GateReport } from '@sakugra/contracts';
-import { type CliCtx, runDesktop, runDesktopInstall } from './cliCommandsDesktop.ts';
+interface CliCtx { rest: string[]; positional: string[]; flags: Set<string>; values: Record<string, string>; usage: (message?: string) => never; }
 import { listRecipes, resolveRecipe } from './recipePacks.ts';
 import { type ExportBundle, type ResolvedRecipe } from './recipes.ts';
 
@@ -37,17 +35,12 @@ const USAGE = `usage: cli.ts <command>
                                                   invoke a Sakugra MCP tool directly from CLI
   site-build [--out <dir>] [--json]               validate & bundle the flagship sakugra.com live-drawn webpage
   init-workspace <dir> [--json]                   initialize a clean Sakugra workspace (exports/, ready/, .mcp.json, AGENTS.md)
-  desktop [--port <n>] [--headless-check] [--foreground|--daemon] [--no-build] [--json]
-                                                  open Sakugra Atelier as a desktop app window (one instance per user;
-                                                  detaches into the background unless --foreground)
-  desktop-install [--prefix <dir>] [--uninstall] [--json]
-                                                  install app launcher + icons (Linux ~/.local, macOS ~/Applications, Windows %LOCALAPPDATA%)
   install-blender-addon [--blender-version <ver>] [--no-enable] [--json]
                                                   install & enable sakugra_blender_bridge.py in Blender 5.3 scripts/addons
 recipes: ${listRecipes().map((r) => r.id).join(', ')}`;
 
-const VALUE_FLAGS = new Set(['--out', '--port', '--export-root', '--args-file', '--out-root', '--audit', '--dest', '--repo-root', '--prefix', '--target', '--platform', '--format', '--aspect', '--slug', '--blender-version', '--name', '--receipt-mode']);
-const BOOL_FLAGS = new Set(['--all', '--gate', '--no-browser', '--json', '--no-build', '--stdin', '--with-ident', '--vaapi', '--no-probe', '--check', '--dry-run', '--headless-check', '--uninstall', '--foreground', '--daemon', '--bundle-node', '--no-enable']);
+const VALUE_FLAGS = new Set(['--out', '--port', '--export-root', '--args-file', '--out-root', '--audit', '--dest', '--repo-root', '--target', '--platform', '--format', '--aspect', '--slug', '--blender-version', '--name', '--receipt-mode']);
+const BOOL_FLAGS = new Set(['--all', '--gate', '--no-browser', '--json', '--no-build', '--stdin', '--with-ident', '--vaapi', '--no-probe', '--check', '--dry-run', '--no-enable']);
 
 function usage(message?: string): never {
   if (message) console.error(`error: ${message}`);
@@ -284,10 +277,6 @@ if (cmd === 'list') {
     console.error(`init-workspace failed: ${(e as Error).message}`);
     process.exit(1);
   }
-} else if (cmd === 'desktop') {
-  await runDesktop(ctx);
-} else if (cmd === 'desktop-install') {
-  await runDesktopInstall(ctx);
 } else if (cmd === 'install-blender-addon') {
   const { installBlenderAddon } = await import('./server/installBlenderAddon.ts');
   const res = installBlenderAddon({

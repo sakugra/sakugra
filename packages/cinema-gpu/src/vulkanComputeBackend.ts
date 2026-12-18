@@ -328,6 +328,7 @@ export function buildVulkanBatchCliArgs(opts: {
   readonly batchPath: string;
   readonly postfxDir?: string | null;
   readonly noGbufferWrite?: boolean;
+  readonly streamRgba?: boolean;
 }): string[] {
   const args = [
     '--shader',
@@ -344,6 +345,9 @@ export function buildVulkanBatchCliArgs(opts: {
     if (opts.noGbufferWrite) {
       args.push('--no-gbuffer-write');
     }
+  }
+  if (opts.streamRgba) {
+    args.push('--stream-rgba');
   }
   return args;
 }
@@ -652,3 +656,5 @@ export function renderVulkanSdfBatch(opts: VulkanRenderBatchOptions): VulkanRend
     if (autoTemp && !opts.keepRawFiles) rmSync(workDir, { recursive: true, force: true });
   }
 }
+
+export { streamVulkanSdfToMp4, type VulkanStreamMp4Options, type VulkanStreamMp4Result } from './vulkanStreamMp4.ts';

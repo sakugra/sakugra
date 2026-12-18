@@ -1,0 +1,1045 @@
+#version 450
+
+// Sakugra Atelier: AURA IRON DUAL-CARTRIDGE EDITION (A01 CYBERSIGIL CHROME <-> A05 ANGELCORE SILVER FOIL)
+// 100% C1-Continuous Lipschitz-Safe Vulkan 1.4 SDF Raytracer (RX 9070 XT, Zero AI Pixels)
+//
+// Switches cleanly on exact beat-drop Sakuga Impact Frame boundaries (`extra[5].w = styleMode`):
+//   styleMode < 0.5  -> A01 Cybersigil Chrome (Liquid Obsidian Mercury, 8-Fold Ferrofluid Spire, Blood-Ruby Aurora, Crimson Slash Impact)
+//   styleMode >= 0.5 -> A05 Angelcore Silver Foil (Carved 9-Feather Sterling Seraph Wings, Twin Astrolabe Halos, Midnight-Sapphire Frosted Rose Oculus, Ice-Silver Cross-Slash Impact)
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std140, binding = 0) uniform Params {
+  vec4 u0; // x: width, y: height, z: frame, w: startFrame
+  vec4 u1; // x: fps, y: bpm, z: kick, w: bass
+  vec4 u2; // x: rms, y: foldAmount (unfurl 0..1), z: dispersionStrength, w: portalTwist (climaxFrac 0..1)
+  vec4 u3; // x: cameraYaw, y: cameraPitch, z: cameraZoom (dist), w: exposure
+  vec4 extra[12];
+  // extra[0]: x=mid, y=high, z=causticIntensity, w=beamIntensity
+  // extra[1]: x=waterRippleAmp, y=seed, z=crystalSpin, w=emergence (0..1)
+  // extra[2]: x=splashPhase (0..1), y=shotId, z=slabEnergy, w=bellFlash
+  // extra[3]: x=vacuumBlack (0..1), y=camTargetY, z=camRoll, w=impactMode (0, 1, 2, 3)
+  // extra[4]: x=dropIntensity (0..1), y=pearlOrbitPhase, z=shockPhase (0..1), w=flareBoost
+  // extra[5]: x=reverseGravDrops (0..1), y=wingSpread (0..1), z=auroraEnergy (0..1), w=styleMode (0=A01 Chrome, 1=A05 Angelcore)
+};
+
+layout(std430, binding = 1) buffer DiffuseOut { uint diffuseRgba[]; };
+layout(std430, binding = 2) buffer NormalOut  { uint normalRgba[]; };
+layout(std430, binding = 3) buffer DepthOut   { float depthOut[]; };
+layout(std430, binding = 4) buffer PartOut    { uint partIds[]; };
+
+const uint PART_SKY     = 0u;
+const uint PART_WATER   = 1u;
+const uint PART_HERO    = 2u;
+const uint PART_HALO    = 3u;
+const uint PART_PEARL   = 4u;
+const uint PART_SHARD   = 5u;
+const uint PART_ECLIPSE = 6u;
+const uint PART_SHOCK   = 7u;
+
+const float PI = 3.14159265359;
+const float TWO_PI = 6.28318530718;
+const float WATER_Y = -2.35;
+
+mat2 rot2(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / max(k, 1e-4), 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float smax(float a, float b, float k) {
+  return -smin(-a, -b, k);
+}
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash12(i + vec2(0.0, 0.0)), hash12(i + vec2(1.0, 0.0)), u.x),
+    mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbmSilk(vec2 p, float t) {
+  vec2 q = vec2(
+    noise2(p + vec2(0.0, t * 0.12)),
+    noise2(p + vec2(5.2, 1.3 - t * 0.10))
+  );
+  vec2 r = vec2(
+    noise2(p + 2.4 * q + vec2(1.7, 9.2 + t * 0.16)),
+    noise2(p + 2.4 * q + vec2(8.3, 2.8 - t * 0.14))
+  );
+  return noise2(p + 2.2 * r);
+}
+
+vec2 opPolar(vec2 p, float sectors) {
+  float a = atan(p.y, p.x);
+  float r = length(p);
+  float sec = TWO_PI / sectors;
+  a = mod(a + sec * 0.5, sec) - sec * 0.5;
+  return vec2(cos(a), sin(a)) * r;
+}
+
+float sdTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
+
+float sdTaperedCapsule(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  return length(pa - ba * h) - mix(r1, r2, h);
+}
+
+float sdOctahedron(vec3 p, float s) {
+  p = abs(p);
+  return (p.x + p.y + p.z - s) * 0.57735027;
+}
+
+float liquidRipple3D(vec3 p, float t, float amp) {
+  float w1 = sin(p.x * 3.6 + t * 2.1) * cos(p.y * 3.0 - t * 1.5) * sin(p.z * 3.3 + t * 1.2);
+  float w2 = sin((p.x + p.z) * 5.8 - t * 3.1) * cos(p.y * 5.0 + t * 2.3);
+  return (w1 * 0.65 + w2 * 0.35) * amp;
+}
+
+// -----------------------------------------------------------------------------
+// 0.00..3.00s SCROLL-STOPPER HOOK: MOLTEN LIQUID-CHROME CROWN SPLASH
+// -----------------------------------------------------------------------------
+float mapMoltenSplashHook(vec3 p, float splashPhase, float t) {
+  if (splashPhase <= 0.001 || splashPhase >= 0.999) return 1e5;
+  float d = 1e5;
+
+  if (splashPhase < 0.24) {
+    float uDrop = clamp(splashPhase / 0.18, 0.0, 1.0);
+    float dropY = mix(3.4, WATER_Y + 0.15, uDrop * uDrop);
+    vec3 dp = p - vec3(0.0, dropY, 0.0);
+    dp.y *= 0.62;
+    d = min(d, length(dp) - mix(0.32, 0.44, uDrop));
+  }
+
+  if (splashPhase > 0.15) {
+    float u = clamp((splashPhase - 0.15) / 0.84, 0.0, 1.0);
+    float fade = 1.0 - smoothstep(0.68, 1.0, u);
+    float ringR = mix(0.35, 2.35, pow(u, 0.62));
+    float ringY = WATER_Y + 0.15 + sin(u * PI) * 1.35;
+
+    vec3 rp = p - vec3(0.0, ringY * 0.45 + WATER_Y * 0.55, 0.0);
+    float crownRim = sdTorus(rp, vec2(ringR, (0.14 * fade + 0.02)));
+
+    vec3 sp = p - vec3(0.0, WATER_Y + 0.05, 0.0);
+    sp.xz = rot2(t * 0.25) * sp.xz;
+    sp.xz = opPolar(sp.xz, 10.0);
+    vec3 tipPos = vec3(ringR * 1.18, sin(u * PI) * 2.15 + 0.35, 0.0);
+    vec3 midPos = vec3(ringR * 0.68, sin(u * PI) * 1.10 + 0.12, 0.0);
+    float tendril1 = sdTaperedCapsule(sp, vec3(0.20, 0.0, 0.0), midPos, 0.16 * fade, 0.095 * fade);
+    float tendril2 = sdTaperedCapsule(sp, midPos, tipPos, 0.095 * fade, 0.032 * fade);
+    float bead = length(sp - (tipPos + vec3(0.14 * u, 0.24 * u, 0.0))) - (0.095 * fade);
+
+    float crown = smin(crownRim, smin(tendril1, tendril2, 0.18), 0.20);
+    crown = smin(crown, bead, 0.12);
+    d = smin(d, crown, 0.24);
+  }
+  return d * 0.82;
+}
+
+// -----------------------------------------------------------------------------
+// MODE 0: A01 CYBERSIGIL CHROME HERO SDF
+// -----------------------------------------------------------------------------
+float mapChromeHero(vec3 p, float t, float unfurl, float bass, float kick, float slabE, float climaxFrac, float emergence, float splashPhase) {
+  float dSplash = mapMoltenSplashHook(p, splashPhase, t);
+  if (emergence < 0.02) return dSplash;
+
+  float riseY = mix(-3.6, 0.16 + 0.12 * sin(t * 0.85), emergence);
+  vec3 pLocal = p - vec3(0.0, riseY, 0.0);
+  float sc = mix(0.55, 1.0, emergence);
+  pLocal /= sc;
+
+  vec3 q = pLocal;
+  float tw = 0.28 + 0.52 * unfurl + 0.26 * climaxFrac + 0.12 * sin(t * 0.7);
+  q.xz = rot2(q.y * tw + t * (0.24 + 0.42 * unfurl)) * q.xz;
+
+  vec3 sp = q;
+  float ang = atan(sp.z, sp.x);
+  float fluting = (0.068 + 0.048 * bass) * cos(ang * (4.0 + 2.0 * step(0.35, unfurl))) * smoothstep(2.3, 0.2, abs(sp.y));
+  float taper = clamp(1.0 - abs(sp.y) * 0.33, 0.07, 1.18);
+  float spire = length(sp.xz) - (0.34 * taper + fluting);
+  spire = smax(spire, abs(sp.y) - (2.35 + 0.26 * unfurl), 0.16);
+  float eyeHole = length(vec2(sp.x, sp.y * 0.62)) - (0.18 + 0.19 * unfurl + 0.09 * kick);
+  spire = smax(spire, -eyeHole, 0.12);
+
+  float ribbons = 1e5;
+  for (int i = 0; i < 3; ++i) {
+    float fi = float(i);
+    vec3 rp = pLocal;
+    rp.xz = rot2(fi * TWO_PI / 3.0 + t * (0.32 + 0.45 * unfurl)) * rp.xz;
+    rp.xy = rot2(0.42 + 0.28 * sin(t * 0.75 + fi * 2.1) + 0.20 * climaxFrac) * rp.xy;
+    float rad = 1.04 + 0.36 * unfurl + 0.12 * bass;
+    float thick = 0.082 + 0.032 * sin(atan(rp.z, rp.x) * 3.0 + t * 2.2);
+    float ring = sdTorus(rp, vec2(rad, thick));
+    vec3 barbA = vec3(rad * 0.80, 0.0, 0.0);
+    vec3 barbB = vec3(rad * 1.65 + 0.30 * unfurl + 0.20 * kick, 0.58 + 0.22 * fi * 0.2, 0.0);
+    float barb = sdTaperedCapsule(rp, barbA, barbB, 0.095, 0.010);
+    ribbons = smin(ribbons, smin(ring, barb, 0.16), 0.18);
+  }
+
+  float d = smin(spire, ribbons, 0.20);
+
+  if (unfurl > 0.10) {
+    float crownStrength = smoothstep(0.10, 0.72, unfurl);
+    vec3 fp = pLocal;
+    fp.xz = rot2(-t * (0.48 + 0.52 * climaxFrac)) * fp.xz;
+    float folds = climaxFrac > 0.35 ? 8.0 : 6.0;
+    vec3 pp = fp;
+    pp.xz = opPolar(fp.xz, folds);
+    float spikeReach = (1.18 + 0.58 * crownStrength + 0.36 * bass + 0.32 * kick);
+    float spikeLift = 0.44 * sin(t * 2.6 + climaxFrac * 2.0);
+    float thornUp = sdTaperedCapsule(pp, vec3(0.46, 0.06, 0.0), vec3(spikeReach, 0.58 + spikeLift, 0.0), 0.080 * crownStrength, 0.008);
+    float thornDn = sdTaperedCapsule(pp, vec3(0.50, -0.08, 0.0), vec3(spikeReach * 0.88, -0.50 - spikeLift * 0.6, 0.0), 0.066 * crownStrength, 0.008);
+    d = smin(d, smin(thornUp, thornDn, 0.14), 0.18);
+  }
+
+  for (int j = 0; j < 2; ++j) {
+    float fj = float(j);
+    float a = t * (0.9 + 0.6 * unfurl) + fj * PI;
+    vec3 c = vec3(cos(a) * (0.60 + 0.24 * unfurl), sin(t * 1.3 + fj * 2.5) * 0.78, sin(a) * (0.60 + 0.24 * unfurl));
+    d = smin(d, length(pLocal - c) - (0.24 + 0.09 * bass), 0.22);
+  }
+
+  float boil = 0.012 + 0.020 * slabE + 0.030 * bass + 0.024 * kick;
+  d = (d + liquidRipple3D(pLocal * (1.0 + 0.6 * unfurl), t * (1.0 + 0.5 * unfurl), boil)) * sc * 0.80;
+
+  if (splashPhase > 0.01 && splashPhase < 0.99) {
+    d = smin(d, dSplash, 0.26);
+  }
+  return d;
+}
+
+// -----------------------------------------------------------------------------
+// MODE 1: A05 ANGELCORE SILVER FOIL HERO SDF
+// Sculpted High-Fashion Seraphic Figure + MAJESTIC HALF-TIME (0.5 Hz = 1 Bar) SLOW-MO WINGBEAT!
+// -----------------------------------------------------------------------------
+float mapAngelcoreHero(vec3 p, float t, float unfurl, float bass, float kick, float wingSpread) {
+  // Majestic heavy half-time 0.50 Hz wingbeat (1 full dramatic flap every 2.00s = 1 bar @ 120 BPM!)
+  // Asymmetric weighted stroke: slow graceful buoyant rise, heavy sweeping divine downstroke!
+  float flapCycle = t * TWO_PI * 0.50 - 0.65;
+  float rawS = sin(flapCycle);
+  float flapVal = rawS + 0.18 * sin(flapCycle * 2.0); // Weighted slow-mo elastic hold at peak!
+  float hoverY = 0.24 - 0.20 * flapVal;
+  vec3 q = p - vec3(0.0, hoverY, 0.0);
+
+  // --- 1. INTRICATE HIGH-FASHION SCULPTED SERAPHIC FIGURE ---
+  // A) Slender Sculpted Head + Curved Visor Crest + Swept Temple Laurels (y = 1.25..1.65)
+  vec3 hp = q - vec3(0.0, 1.40, 0.04);
+  float head = length(hp * vec3(1.18, 0.92, 1.05)) - 0.20;
+  // Sleek vertical knight-seraph visor ridge + twin swept crown laurel blades!
+  vec3 lp = hp;
+  lp.x = abs(lp.x);
+  float visorFin = sdTaperedCapsule(hp, vec3(0.0, -0.05, 0.15), vec3(0.0, 0.42, 0.04), 0.045, 0.008);
+  float templeBlade = sdTaperedCapsule(lp, vec3(0.14, 0.04, 0.02), vec3(0.46, 0.36, -0.20), 0.036, 0.007);
+  float headAssembly = smin(head, smin(visorFin, templeBlade, 0.06), 0.05);
+
+  // Floating celestial crown diamond spinning above the helm
+  vec3 crownP = q - vec3(0.0, 2.04 + 0.07 * sin(t * 1.8), 0.0);
+  crownP.xz = rot2(t * 0.75) * crownP.xz;
+  float crown = sdOctahedron(crownP * vec3(1.2, 0.46, 1.2), 0.22 + 0.04 * kick);
+
+  // B) Sculpted Neck, Architectural Shoulders, Armored Chest Cuirass & Cinched Corset Waist (y = 0.10..1.20)
+  float neck = sdTaperedCapsule(q, vec3(0.0, 0.98, 0.0), vec3(0.0, 1.26, 0.03), 0.082, 0.070);
+  vec3 tp = q;
+  tp.x = abs(tp.x);
+  // Sculpted shoulder pauldrons & angled architectural collarbones
+  float shoulder = sdTaperedCapsule(tp, vec3(0.08, 0.96, 0.0), vec3(0.42, 0.88, -0.04), 0.13, 0.095);
+  float shoulderSpike = sdTaperedCapsule(tp, vec3(0.34, 0.92, -0.02), vec3(0.64, 1.18, -0.14), 0.055, 0.010);
+  // Contoured V-tapered sternum cuirass & ribcage ribs
+  float chest = sdTaperedCapsule(q, vec3(0.0, 0.92, 0.04), vec3(0.0, 0.28, 0.01), 0.24, 0.12);
+  float breastPlate = length((tp - vec3(0.11, 0.72, 0.12)) * vec3(1.1, 1.3, 1.4)) - 0.15;
+  // Twin curved silver-foil ribcage filigree arcs embracing the waist
+  float ribArc = sdTaperedCapsule(tp, vec3(0.16, 0.56, 0.10), vec3(0.28, 0.22, -0.08), 0.038, 0.014);
+  float torso = smin(neck, smin(shoulder, shoulderSpike, 0.07), 0.07);
+  torso = smin(torso, smin(chest, breastPlate, 0.10), 0.08);
+  torso = smin(torso, ribArc, 0.06);
+
+  // C) Flowing Billowing Fluted Liquid-Silver Draped Silk Skirt & Trailing Ribbons (y = -1.75..0.28)!
+  // Dynamically flares and ripples in the aerodynamic downdraft of every wingbeat!
+  vec3 sk = q - vec3(0.0, -0.68, 0.0);
+  float skT = clamp((0.96 - sk.y) / 1.95, 0.0, 1.0); // 0 at waist -> 1 at flowing hem
+  float skAng = atan(sk.z, sk.x);
+  // Graceful wind-whipped spiral pleats billowing outward on each wing downstroke
+  float downdraftFlare = (0.14 + 0.12 * max(0.0, -flapVal)) * skT * skT;
+  float pleats = (0.048 + 0.032 * skT) * cos(skAng * 7.0 + skT * 2.2 - t * 1.8);
+  float skirtR = mix(0.12, 0.56, pow(skT, 1.15)) + downdraftFlare + pleats;
+  float skirtShell = abs(length(sk.xz) - skirtR) - mix(0.075, 0.032, skT);
+  float skirt = smax(skirtShell, abs(sk.y) - 0.98, 0.10);
+  // Sleek central draped fold core so skirt looks solid & sculpted from below
+  float innerCore = length(sk.xz) - mix(0.11, 0.24, skT);
+  innerCore = smax(innerCore, abs(sk.y) - 0.92, 0.12);
+  skirt = smin(skirt, innerCore, 0.10);
+
+  // D) Twin Sacred Floating Silver-Foil Ribbon Tendrils trailing beneath the figure
+  vec3 tr = q;
+  tr.x = abs(tr.x);
+  float trailWave = 0.16 * sin(t * 3.8 + q.y * 2.2);
+  float ribbonTrail = sdTaperedCapsule(
+    tr,
+    vec3(0.24, 0.18, -0.04),
+    vec3(0.72 + trailWave, -1.55, -0.32 - 0.12 * flapVal),
+    0.042, 0.008
+  );
+
+  float d = smin(headAssembly, torso, 0.07);
+  d = smin(d, skirt, 0.10);
+  d = smin(d, ribbonTrail, 0.08);
+  d = min(d, crown);
+
+  // --- 2. POWERFUL BEAT-LOCKED FLAPPING 9-FEATHER SERAPHIC WINGS ---
+  vec3 wp = q;
+  wp.x = abs(wp.x);
+  float spread = 0.98 + 0.34 * wingSpread + 0.10 * bass + 0.08 * kick;
+  float wings = 1e5;
+  for (int i = 0; i < 9; ++i) {
+    float fi = float(i) / 8.0; // 0 = huge upper primary pinion, 1 = lower sweeping feather
+    // Real ornithopter phase lag: inner/top feathers lead, outer/lower feathers whip behind!
+    float phaseLag = fi * 0.65;
+    float fFlap = sin(flapCycle - phaseLag);
+    float fTipWhip = sin(flapCycle - phaseLag - 0.55);
+
+    vec3 rootPos = vec3(0.26 + 0.05 * fi, mix(0.84, 0.24, fi), -0.10);
+    // Large dramatic vertical + Z-sweep flapping arc (+0.95 rad upstroke to -0.85 rad downstroke!)
+    float shoulderAngY = mix(0.75, -0.38, fi) + 0.56 * fFlap;
+    float sweepBackZ = -0.35 - 0.52 * fFlap - 0.22 * fi;
+
+    float len1 = mix(1.32, 0.72, fi) * spread;
+    float len2 = mix(1.42, 0.68, fi) * spread;
+
+    vec3 midPos = rootPos + vec3(
+      cos(shoulderAngY) * len1,
+      sin(shoulderAngY) * len1,
+      sweepBackZ * 0.48
+    );
+    // Outer pinion whips with elastic follow-through!
+    float tipAngY = shoulderAngY + mix(0.22, -0.45, fi) + 0.42 * fTipWhip;
+    vec3 tipPos = midPos + vec3(
+      cos(tipAngY) * len2,
+      sin(tipAngY) * len2,
+      sweepBackZ * 0.65 - 0.28 * fTipWhip
+    );
+
+    vec3 bp = wp;
+    bp.z *= 2.15;
+    float rBase = mix(0.082, 0.052, fi);
+    float rMid  = mix(0.064, 0.040, fi);
+    float seg1 = sdTaperedCapsule(bp, rootPos * vec3(1.0, 1.0, 2.15), midPos * vec3(1.0, 1.0, 2.15), rBase, rMid);
+    float seg2 = sdTaperedCapsule(bp, midPos * vec3(1.0, 1.0, 2.15), tipPos * vec3(1.0, 1.0, 2.15), rMid, 0.008);
+    float feather = smin(seg1, seg2, 0.11) * 0.64;
+    wings = smin(wings, feather, 0.072);
+  }
+
+  d = smin(d, wings, 0.12);
+  d += liquidRipple3D(p * 1.3, t, 0.006 + 0.010 * bass);
+  return d * 0.80;
+}
+
+// -----------------------------------------------------------------------------
+// SLOW-MO LIQUID-SILVER MERCURY BEADS SHEDDING OFF HALF-TIME FLAPPING ANGELCORE WINGTIPS!
+// -----------------------------------------------------------------------------
+float mapAngelcoreWingBeads(vec3 p, float t, float wingSpread, float bass, float kick) {
+  float flapCycle = t * TWO_PI * 0.50 - 0.65;
+  float flapVal = sin(flapCycle) + 0.18 * sin(flapCycle * 2.0);
+  float hoverY = 0.24 - 0.20 * flapVal;
+  vec3 wp = p - vec3(0.0, hoverY, 0.0);
+  wp.x = abs(wp.x);
+
+  float spread = 0.98 + 0.34 * wingSpread + 0.10 * bass;
+  float d = 1e5;
+
+  // 5 primary streams shedding slow, dreamy, zero-gravity liquid-silver pearl beads on every 2.0s wingbeat!
+  for (int s = 0; s < 5; ++s) {
+    float fs = float(s) / 4.0;
+    float baseX = mix(2.45, 1.15, fs) * spread;
+    float baseY = mix(1.45, -0.45, fs);
+    for (int k = 0; k < 3; ++k) {
+      float fk = float(k);
+      float age = fract(t * 0.50 + fs * 0.21 + fk * 0.333);
+      float launchFlap = sin((t - age * 0.95) * TWO_PI * 0.50 - 0.65 - fs * 0.65);
+      vec3 beadPos = vec3(
+        baseX + age * (1.95 + 0.50 * fs) + 0.22 * sin(age * 4.0 + fs * 4.0),
+        baseY + launchFlap * 1.10 + age * (0.72 - 0.85 * fs) + 0.24 * sin(age * PI),
+        -0.55 - 0.45 * launchFlap - age * 0.85
+      );
+      float radius = (0.102 - 0.018 * fs + 0.026 * kick) * sin(age * PI) * (1.0 - 0.22 * age);
+      vec3 bp = (wp - beadPos) * vec3(0.86, 1.04, 1.0);
+      d = min(d, length(bp) - max(radius, 0.012));
+    }
+  }
+  return d * 0.88;
+}
+
+// -----------------------------------------------------------------------------
+// NESTED PRECISION GYROSCOPE RINGS / ASTROLABE HALOS & SIGIL NEEDLES
+// -----------------------------------------------------------------------------
+float mapGyroAndHalos(vec3 p, float t, float styleMode, float unfurl, float spin, float kick, float climaxFrac, float emergence) {
+  if (emergence < 0.35) return 1e5;
+  float em = smoothstep(0.35, 1.0, emergence);
+  vec3 q = p;
+  q.y -= 0.18 + 0.10 * sin(t * 0.8);
+
+  if (styleMode < 0.5) {
+    vec3 r1 = q;
+    r1.yz = rot2(0.45 + 0.25 * sin(t * 0.5)) * r1.yz;
+    r1.xz = rot2(spin * 0.55) * r1.xz;
+    float rings = sdTorus(r1, vec2((1.92 + 0.30 * unfurl + 0.09 * kick) * em, 0.028 * em));
+
+    if (unfurl > 0.12) {
+      float gScale = smoothstep(0.12, 0.62, unfurl);
+      vec3 r2 = q;
+      r2.xy = rot2(0.75 + spin * 0.90) * r2.xy;
+      r2.yz = rot2(-0.55 + t * 0.45) * r2.yz;
+      rings = min(rings, sdTorus(r2, vec2(1.50 + 0.24 * gScale, 0.024 * gScale)));
+      if (climaxFrac > 0.12) {
+        vec3 r3 = q;
+        r3.xz = rot2(-spin * 1.25) * r3.xz;
+        r3.xy = rot2(-0.62 - t * 0.72) * r3.xy;
+        rings = min(rings, sdTorus(r3, vec2(2.42 + 0.20 * kick, 0.026 * climaxFrac)));
+      }
+    }
+
+    float nCount = climaxFrac > 0.35 ? 12.0 : 6.0;
+    float orbitR = (1.56 + 0.54 * unfurl + 0.15 * kick) + (1.0 - em) * 2.5;
+    vec3 np = q;
+    np.xz = rot2(-spin * 0.44) * np.xz;
+    np.xz = opPolar(np.xz, nCount);
+    np.x -= orbitR;
+    np.xy = rot2(0.32 * unfurl) * np.xy;
+    float needleLen = (0.54 + 0.36 * unfurl + 0.16 * climaxFrac) * em;
+    float needles = sdTaperedCapsule(np, vec3(0.0, -needleLen, 0.0), vec3(0.0, needleLen, 0.0), 0.036 * em, 0.005);
+    return min(rings, needles);
+  } else {
+    // A05 ANGELCORE: Three interlocking beveled celestial astrolabe silver-foil halos!
+    vec3 h1 = q - vec3(0.0, 1.15, 0.0);
+    h1.xy = rot2(0.38 + 0.16 * sin(t * 0.7)) * h1.xy;
+    h1.yz = rot2(0.32 + spin * 0.55) * h1.yz;
+    float r1 = sdTorus(h1, vec2(1.24 + 0.22 * unfurl + 0.08 * kick, 0.028));
+
+    vec3 h2 = q - vec3(0.0, 1.15, 0.0);
+    h2.xy = rot2(-0.44 - 0.14 * cos(t * 0.6)) * h2.xy;
+    h2.xz = rot2(-spin * 0.75) * h2.xz;
+    float r2 = sdTorus(h2, vec2(1.62 + 0.26 * unfurl, 0.022));
+
+    vec3 h3 = q - vec3(0.0, 0.18, -0.22);
+    h3.yz = rot2(PI * 0.5) * h3.yz;
+    h3.xz = rot2(spin * 0.35) * h3.xz;
+    float oculusRing = sdTorus(h3, vec2(2.28 + 0.24 * unfurl + 0.10 * kick, 0.028));
+    return min(min(r1, r2), oculusRing);
+  }
+}
+
+float mapMercuryPearls(vec3 p, float t, float pearlPhase, float bellFlash, float unfurl, float revGrav, float emergence) {
+  float d = 1e5;
+  if (emergence > 0.25) {
+    float em = smoothstep(0.25, 0.85, emergence);
+    float rad = 1.28 + 0.44 * unfurl;
+    for (int i = 0; i < 3; ++i) {
+      float fi = float(i);
+      float a = pearlPhase + fi * TWO_PI / 3.0;
+      float y = 0.25 + 0.68 * sin(a * 1.5 + fi * 1.2);
+      vec3 c = vec3(cos(a) * rad, y, sin(a) * rad);
+      float r = (0.115 + 0.065 * bellFlash) * em;
+      vec3 dp = (p - c) * vec3(1.0, 0.80, 1.0);
+      d = min(d, length(dp) - r);
+    }
+  }
+  if (revGrav > 0.05) {
+    vec3 gp = p;
+    gp.xz = rot2(t * 0.22) * gp.xz;
+    gp.xz = opPolar(gp.xz, 8.0);
+    float lift = fract(t * 0.35);
+    vec3 c1 = vec3(2.35, mix(WATER_Y + 0.15, 2.8, lift), 0.0);
+    float lift2 = fract(t * 0.35 + 0.5);
+    vec3 c2 = vec3(3.15, mix(WATER_Y + 0.15, 2.5, lift2), 0.25);
+    float r1 = 0.075 * sin(lift * PI) * revGrav;
+    float r2 = 0.060 * sin(lift2 * PI) * revGrav;
+    d = min(d, min(length(gp - c1) - r1, length(gp - c2) - r2));
+  }
+  return d * 0.9;
+}
+
+float mapCrystalShards(vec3 p, float t, float unfurl, float spin, float climaxFrac) {
+  if (unfurl < 0.08) return 1e5;
+  float scale = smoothstep(0.08, 0.72, unfurl);
+  vec3 q = p;
+  q.xz = rot2(spin * 0.75) * q.xz;
+  vec3 sp = q;
+  sp.xz = opPolar(sp.xz, 8.0);
+  float rad = 2.08 + 0.48 * sin(t * 1.4) + 0.36 * climaxFrac;
+  float y = 0.78 * sin(t * 1.6 + atan(q.z, q.x) * 2.0);
+  sp -= vec3(rad, y, 0.0);
+  sp.xy = rot2(t * 2.2) * sp.xy;
+  sp.yz = rot2(t * 1.5) * sp.yz;
+  float sh1 = sdOctahedron(sp * vec3(1.25, 0.48, 1.25), (0.20 + 0.08 * climaxFrac) * scale);
+
+  if (climaxFrac > 0.18) {
+    vec3 sp2 = p;
+    sp2.xz = rot2(-spin * 1.0 + 0.39) * sp2.xz;
+    sp2.xz = opPolar(sp2.xz, 8.0);
+    sp2 -= vec3(2.88, -0.55 + 1.18 * cos(t * 1.9), 0.0);
+    sp2.xy = rot2(-t * 2.6) * sp2.xy;
+    sh1 = min(sh1, sdOctahedron(sp2 * vec3(1.3, 0.45, 1.3), 0.22 * climaxFrac));
+  }
+  return sh1 * 0.82;
+}
+
+float mapEclipseHorizon(vec3 p, float t, float styleMode, float unfurl, float bass, float climaxFrac) {
+  vec3 ep = p - vec3(0.0, 1.15, -9.8);
+  ep.xy = rot2(t * (0.09 + 0.28 * unfurl) * (styleMode > 0.5 ? -1.0 : 1.0)) * ep.xy;
+  vec3 epFlat = vec3(ep.x, ep.z, ep.y);
+  float rMain = 5.15 + 0.38 * bass + 0.45 * unfurl;
+  float ringOuter = sdTorus(epFlat, vec2(rMain, 0.16));
+
+  vec3 ep2 = p - vec3(0.0, 1.15, -9.4);
+  ep2.xy = rot2(-t * (0.14 + 0.34 * unfurl)) * ep2.xy;
+  vec3 ep2Flat = vec3(ep2.x, ep2.z, ep2.y);
+  float ringInner = sdTorus(ep2Flat, vec2(rMain * 0.74, 0.075));
+
+  vec3 es = ep;
+  es.xy = opPolar(es.xy, styleMode > 0.5 ? 12.0 : 8.0);
+  float spikes = sdTaperedCapsule(es, vec3(rMain - 0.15, 0.0, 0.0), vec3(rMain + 1.25 + 0.65 * climaxFrac + 0.35 * bass, 0.0, 0.0), 0.10, 0.014);
+  return min(min(ringOuter, ringInner), spikes) * 0.92;
+}
+
+float mapBassShockwave(vec3 p, float dropE, float shockPhase) {
+  if (dropE < 0.15 || shockPhase <= 0.01 || shockPhase >= 0.98) return 1e5;
+  float rad = 0.85 + shockPhase * 7.6;
+  float thick = (0.072 * (1.0 - shockPhase) + 0.014) * dropE;
+  vec3 sp = p - vec3(0.0, WATER_Y + 0.09 + 0.14 * (1.0 - shockPhase), 0.0);
+  return sdTorus(sp, vec2(rad, thick));
+}
+
+float waterHeight(vec2 xz, float t, float rippleAmp, float bass, float slabE, float shockPhase, float dropE, float splashPhase) {
+  float r = length(xz);
+  float wave1 = sin(r * 4.8 - t * 6.5) * exp(-r * 0.15) * (0.025 + 0.056 * bass + 0.035 * slabE);
+  float wave2 = sin(xz.x * 2.2 + t * 1.9) * cos(xz.y * 2.5 - t * 1.5) * 0.011;
+  float shockR = 0.85 + shockPhase * 7.6;
+  float shockWave = exp(-pow((r - shockR) * 2.3, 2.0)) * 0.105 * (1.0 - shockPhase) * dropE;
+  float splashR = mix(0.2, 6.2, splashPhase);
+  float splashWave = (splashPhase > 0.15 && splashPhase < 0.98)
+    ? exp(-pow((r - splashR) * 1.8, 2.0)) * 0.14 * (1.0 - splashPhase)
+    : 0.0;
+  return WATER_Y + (wave1 + wave2) * rippleAmp + shockWave + splashWave;
+}
+
+vec2 mapScene(vec3 p, float t) {
+  float kick = u1.z;
+  float bass = u1.w;
+  float unfurl = u2.y;
+  float climaxFrac = u2.w;
+  float spin = extra[1].z;
+  float emergence = extra[1].w;
+  float splashPhase = extra[2].x;
+  float slabE = extra[2].z;
+  float bellFlash = extra[2].w;
+  float dropE = extra[4].x;
+  float pearlPhase = extra[4].y;
+  float shockPhase = extra[4].z;
+  float revGrav = extra[5].x;
+  float wingSpread = extra[5].y;
+  float styleMode = extra[5].w;
+
+  float dHero = styleMode < 0.5
+    ? mapChromeHero(p, t, unfurl, bass, kick, slabE, climaxFrac, emergence, splashPhase)
+    : mapAngelcoreHero(p, t, unfurl, bass, kick, wingSpread);
+  vec2 res = vec2(dHero, float(PART_HERO));
+
+  float dHalo = mapGyroAndHalos(p, t, styleMode, unfurl, spin, kick, climaxFrac, emergence);
+  if (dHalo < res.x) res = vec2(dHalo, float(PART_HALO));
+
+  float dPearl = mapMercuryPearls(p, t, pearlPhase, bellFlash, unfurl, revGrav, emergence);
+  if (styleMode >= 0.5) {
+    dPearl = min(dPearl, mapAngelcoreWingBeads(p, t, wingSpread, bass, kick));
+  }
+  if (dPearl < res.x) res = vec2(dPearl, float(PART_PEARL));
+
+  float dShard = mapCrystalShards(p, t, unfurl, spin, climaxFrac);
+  if (dShard < res.x) res = vec2(dShard, float(PART_SHARD));
+
+  float dEclipse = mapEclipseHorizon(p, t, styleMode, unfurl, bass, climaxFrac);
+  if (dEclipse < res.x) res = vec2(dEclipse, float(PART_ECLIPSE));
+
+  float dShock = mapBassShockwave(p, dropE, shockPhase);
+  if (dShock < res.x) res = vec2(dShock, float(PART_SHOCK));
+
+  return res;
+}
+
+vec3 calcNormal(vec3 p, float t) {
+  const float e = 0.0024;
+  vec2 k = vec2(1.0, -1.0);
+  return normalize(
+    k.xyy * mapScene(p + k.xyy * e, t).x +
+    k.yyx * mapScene(p + k.yyx * e, t).x +
+    k.yxy * mapScene(p + k.yxy * e, t).x +
+    k.xxx * mapScene(p + k.xxx * e, t).x
+  );
+}
+
+// -----------------------------------------------------------------------------
+// DUAL-CARTRIDGE SEAMLESS AURORA SKY (Blood-Ruby Obsidian OR Midnight-Sapphire Frosted Rose Oculus!)
+// -----------------------------------------------------------------------------
+vec3 sampleLiquidAuroraSky(vec3 rd, float t, float styleMode, float slabE, float dropE, float bass, float bellFlash, float auroraE) {
+  float y = rd.y;
+  float ang = atan(rd.z, rd.x);
+
+  vec2 auroraUv = vec2(ang * 1.65, y * 2.8 - t * 0.06);
+  float silk = fbmSilk(auroraUv, t * (0.75 + 0.85 * dropE));
+  float ribbon = smoothstep(0.46, 0.86, silk) * smoothstep(-0.08, 0.35, y) * smoothstep(0.92, 0.22, y);
+  float fineVein = pow(smoothstep(0.66, 0.92, silk), 3.2) * smoothstep(-0.04, 0.40, y);
+
+  vec3 col;
+  if (styleMode < 0.5) {
+    // A01 CYBERSIGIL CHROME: Deep velvet obsidian + blood-ruby liquid silk + crimson eclipse corona
+    col = mix(vec3(0.005, 0.006, 0.010), vec3(0.012, 0.013, 0.022), smoothstep(-0.15, 0.85, y));
+    vec3 auroraCol = mix(vec3(0.08, 0.06, 0.12), vec3(0.68, 0.03, 0.09), smoothstep(0.32, 0.82, silk) * (0.55 + 0.45 * dropE));
+    col += auroraCol * ribbon * (0.28 + 0.42 * auroraE + 0.24 * bass);
+    col += mix(vec3(0.85, 0.10, 0.18), vec3(0.95, 0.88, 0.92), 0.35) * fineVein * (0.20 + 0.35 * dropE + 0.18 * slabE);
+
+    vec3 eclipseDir = normalize(vec3(0.0, 0.10, -1.0));
+    float dEc = acos(clamp(dot(rd, eclipseDir), -1.0, 1.0));
+    float corona = exp(-abs(dEc - 0.46) * 20.0) * (0.38 + 0.58 * dropE + 0.35 * slabE);
+    col *= mix(0.38, 1.0, smoothstep(0.30, 0.46, dEc));
+    col += vec3(0.78, 0.05, 0.12) * corona * 0.62;
+
+    float horizonGlow = exp(-abs(y + 0.015) * 32.0) * (0.45 + 0.55 * cos(ang * 2.0 - t * 0.25));
+    col += vec3(0.82, 0.06, 0.14) * horizonGlow * (0.35 + 0.85 * dropE + 0.40 * slabE + 0.35 * bass);
+  } else {
+    // A05 ANGELCORE SILVER FOIL: Opalescent midnight-indigo + holographic lilac-pearl aurora + 12-spoke cathedral rose oculus + sacred geometric halo rings!
+    col = mix(vec3(0.007, 0.009, 0.024), vec3(0.020, 0.022, 0.056), smoothstep(-0.15, 0.85, y));
+    // Holographic opal-lilac to ice-cyan silk aurora (unmistakably Angelcore!)
+    vec3 opalLilac = vec3(0.46, 0.34, 0.78);
+    vec3 iceCyan   = vec3(0.32, 0.66, 0.98);
+    vec3 pearlRose = vec3(0.76, 0.56, 0.88);
+    vec3 auroraCol = mix(opalLilac, iceCyan, smoothstep(0.28, 0.74, silk));
+    auroraCol = mix(auroraCol, pearlRose, smoothstep(0.62, 0.90, silk) * 0.55);
+    col += auroraCol * ribbon * (0.34 + 0.46 * auroraE + 0.24 * bass);
+    col += vec3(0.92, 0.90, 1.00) * fineVein * (0.28 + 0.42 * dropE);
+
+    // Backlit 12-spoke frosted cathedral rose oculus + delicate sacred foil concentric glyph rings!
+    vec3 oculusDir = normalize(vec3(0.0, 0.12, -1.0));
+    float dOc = acos(clamp(dot(rd, oculusDir), -1.0, 1.0));
+    float oculusMask = smoothstep(0.44, 0.37, dOc);
+    float oculusRing = exp(-abs(dOc - 0.39) * 58.0) + 0.65 * exp(-abs(dOc - 0.24) * 52.0) + 0.45 * exp(-abs(dOc - 0.52) * 65.0);
+    float ocAng = atan(rd.y - 0.12, rd.x);
+    float spokes = smoothstep(0.038, 0.0, abs(sin(ocAng * 6.0 + t * 0.08)) * dOc);
+    // Dashed celestial astrolabe tick marks around the outer silver-foil ring!
+    float foilTicks = smoothstep(0.015, 0.0, abs(dOc - 0.46)) * smoothstep(0.35, 0.85, sin(ocAng * 24.0 - t * 0.35));
+    float frosted = oculusMask * (0.14 + 0.24 * smoothstep(0.39, 0.02, dOc)) * (1.0 - 0.68 * spokes);
+    float lp = 0.78 + 0.42 * dropE + 0.22 * bass;
+    col += mix(vec3(0.38, 0.48, 0.92), vec3(0.62, 0.48, 0.88), 0.35 + 0.25 * sin(ocAng * 3.0)) * frosted * lp;
+    col += vec3(0.88, 0.93, 1.00) * (oculusRing * 0.82 + foilTicks * 1.15) * lp;
+
+    float horizonGlow = exp(-abs(y + 0.012) * 26.0) * (0.50 + 0.50 * cos(ang * 2.0 + t * 0.20));
+    col += mix(vec3(0.42, 0.62, 1.00), vec3(0.76, 0.56, 0.96), 0.45) * horizonGlow * (0.35 + 0.68 * dropE + 0.35 * bass);
+  }
+
+  // Rising parallax dust sparks
+  vec2 starUv = vec2(ang * 5.2, y * 11.0 - t * (0.38 + 0.72 * dropE));
+  vec2 cell = floor(starUv);
+  vec2 f = fract(starUv) - 0.5;
+  float rnd = hash12(cell);
+  if (rnd > 0.87) {
+    vec2 offs = vec2(hash12(cell + 13.7) - 0.5, hash12(cell + 41.2) - 0.5) * 0.65;
+    float spark = smoothstep(0.055, 0.006, length(f - offs)) * (0.5 + 0.5 * sin(t * 5.5 + rnd * 40.0));
+    vec3 emberCol = styleMode < 0.5
+      ? (rnd > 0.94 ? vec3(1.0, 0.16, 0.24) : vec3(0.90, 0.94, 1.0))
+      : (rnd > 0.93 ? vec3(0.66, 0.84, 1.0) : vec3(0.96, 0.97, 1.0));
+    col += emberCol * spark * (0.45 + 0.55 * dropE + 0.35 * bellFlash);
+  }
+  return col;
+}
+
+vec3 sampleStudioEnv(vec3 rd, float t, float styleMode, float slabE, float dropE, float bass, float bellFlash) {
+  float y = rd.y;
+  float ang = atan(rd.z, rd.x);
+  if (styleMode < 0.5) {
+    vec3 col = mix(vec3(0.012, 0.013, 0.018), vec3(0.032, 0.036, 0.048), smoothstep(-0.3, 0.7, y));
+    float strip1 = smoothstep(0.06, 0.0, abs(rd.x - 0.32 * sin(t * 0.25)) - 0.07) * smoothstep(0.15, 0.65, y);
+    float strip2 = smoothstep(0.05, 0.0, abs(rd.z + 0.25) - 0.05) * smoothstep(0.25, 0.85, y);
+    float zenithRing = smoothstep(0.10, 0.0, abs(y - 0.62)) * (0.45 + 0.55 * cos(ang * 2.0 + t * 0.4));
+    float sideSoftbox = smoothstep(0.16, 0.0, abs(abs(rd.x) - 0.78)) * smoothstep(-0.05, 0.45, y) * smoothstep(0.75, 0.25, y);
+    float studioPower = 0.94 + 0.48 * slabE + 0.55 * dropE + 0.32 * bass;
+    col += vec3(0.96, 0.98, 1.00) * (strip1 * 2.4 + strip2 * 2.0 + zenithRing * 1.25 + sideSoftbox * 1.5) * studioPower;
+    float crimsonSlit = exp(-abs(y + 0.02) * 32.0) * (0.55 + 0.45 * cos(ang * 2.0 - t * 0.3));
+    col += vec3(0.92, 0.08, 0.17) * crimsonSlit * (0.68 + 1.25 * dropE + 0.65 * slabE);
+    col += vec3(0.15, 0.20, 0.30) * exp(-abs(y - 0.12) * 14.0) * (0.5 + 0.4 * bellFlash);
+    return col;
+  } else {
+    vec3 col = mix(vec3(0.018, 0.026, 0.052), vec3(0.058, 0.084, 0.155), smoothstep(-0.25, 0.85, y));
+    float moonArc = smoothstep(0.12, 0.0, abs(y - 0.58)) * (0.5 + 0.5 * cos(ang * 2.0));
+    float silverBeam = smoothstep(0.14, 0.0, abs(rd.x) - 0.05) * smoothstep(0.08, 0.9, y);
+    float sideRibbon = smoothstep(0.14, 0.0, abs(abs(rd.x) - 0.72)) * smoothstep(-0.05, 0.55, y);
+    float lp = 0.92 + 0.45 * slabE + 0.58 * dropE + 0.28 * bass;
+    col += vec3(0.92, 0.96, 1.00) * (moonArc * 1.65 + silverBeam * 1.95 + sideRibbon * 1.40) * lp;
+    col += vec3(0.45, 0.62, 1.00) * exp(-abs(y + 0.01) * 16.0) * (0.55 + 0.75 * bellFlash + 0.55 * dropE);
+    return col;
+  }
+}
+
+vec3 shadeSurface(vec3 ro, vec3 rd, float dist, uint partId, float t, out vec3 outNormal) {
+  vec3 p = ro + rd * dist;
+  float splashPhase = extra[2].x;
+  float slabE = extra[2].z;
+  float bellFlash = extra[2].w;
+  float dropE = extra[4].x;
+  float shockPhase = extra[4].z;
+  float auroraE = extra[5].z;
+  float styleMode = extra[5].w;
+  float kick = u1.z;
+  float bass = u1.w;
+
+  vec3 n;
+  if (partId == PART_WATER) {
+    float rippleAmp = extra[1].x;
+    float e = 0.022;
+    float hL = waterHeight(p.xz - vec2(e, 0.0), t, rippleAmp, bass, slabE, shockPhase, dropE, splashPhase);
+    float hR = waterHeight(p.xz + vec2(e, 0.0), t, rippleAmp, bass, slabE, shockPhase, dropE, splashPhase);
+    float hD = waterHeight(p.xz - vec2(0.0, e), t, rippleAmp, bass, slabE, shockPhase, dropE, splashPhase);
+    float hU = waterHeight(p.xz + vec2(0.0, e), t, rippleAmp, bass, slabE, shockPhase, dropE, splashPhase);
+    n = normalize(vec3(hL - hR, 2.0 * e, hD - hU));
+  } else {
+    n = calcNormal(p, t);
+  }
+  outNormal = n;
+
+  vec3 v = -rd;
+  float ndotv = max(dot(n, v), 0.0);
+  float fresnel = pow(1.0 - ndotv, 4.0);
+
+  vec3 refDir = reflect(rd, n);
+  vec3 reflCol = sampleStudioEnv(refDir, t, styleMode, slabE, dropE, bass, bellFlash);
+
+  float rt = 0.06;
+  bool hitRef = false;
+  uint refPart = PART_SKY;
+  for (int i = 0; i < 40; ++i) {
+    vec3 rp = p + n * 0.02 + refDir * rt;
+    vec2 h = mapScene(rp, t);
+    if (h.x < 0.010) {
+      hitRef = true;
+      refPart = uint(h.y + 0.5);
+      vec3 rn = calcNormal(rp, t);
+      vec3 r2 = sampleStudioEnv(reflect(refDir, rn), t, styleMode, slabE, dropE, bass, bellFlash);
+      float rf = pow(1.0 - max(dot(rn, -refDir), 0.0), 3.0);
+      reflCol = styleMode < 0.5
+        ? r2 * mix(vec3(0.74, 0.78, 0.86), vec3(1.0, 0.22, 0.28), rf * 0.45)
+        : r2 * mix(vec3(0.84, 0.90, 1.00), vec3(0.92, 0.86, 1.00), rf * 0.42);
+      if (refPart == PART_PEARL || refPart == PART_SHOCK) {
+        reflCol += (styleMode < 0.5 ? vec3(1.0, 0.22, 0.30) : vec3(0.76, 0.90, 1.0)) * (0.9 + 1.8 * bellFlash + 1.2 * kick);
+      }
+      break;
+    }
+    rt += max(h.x, 0.025);
+    if (rt > 16.0) break;
+  }
+
+  vec3 keyDir = normalize(vec3(0.45, 0.78, 0.42));
+  vec3 rimDir = normalize(vec3(-0.62, 0.35, -0.70));
+  vec3 hKey = normalize(keyDir + v);
+  float specKey = pow(max(dot(n, hKey), 0.0), styleMode < 0.5 ? 96.0 : 68.0);
+  float specBroad = pow(max(dot(n, hKey), 0.0), 18.0);
+  float rimGlow = pow(1.0 - ndotv, 2.8) * max(dot(n, rimDir) * 0.5 + 0.5, 0.0);
+
+  vec3 accentCol = styleMode < 0.5 ? vec3(0.92, 0.08, 0.17) : vec3(0.62, 0.82, 1.00);
+  vec3 col = vec3(0.0);
+
+  if (partId == PART_WATER) {
+    float rDist = length(p.xz);
+    float fade = exp(-rDist * 0.072);
+    float mirrorMix = mix(0.28, 0.94, fresnel);
+    vec3 poolBase = styleMode < 0.5 ? vec3(0.005, 0.006, 0.010) : vec3(0.008, 0.013, 0.028);
+    vec3 skyWaterRefl = sampleLiquidAuroraSky(refDir, t, styleMode, slabE, dropE, bass, bellFlash, auroraE) * 1.55;
+    vec3 finalWaterRefl = hitRef ? reflCol * 1.24 : skyWaterRefl;
+    col = mix(poolBase, finalWaterRefl, mirrorMix * fade);
+    float shockR = 0.85 + shockPhase * 7.6;
+    float shockGlow = exp(-pow((rDist - shockR) * 2.8, 2.0)) * (1.0 - shockPhase) * dropE;
+    float splashR = mix(0.2, 6.2, splashPhase);
+    float splashGlow = (splashPhase > 0.15 && splashPhase < 0.98)
+      ? exp(-pow((rDist - splashR) * 2.2, 2.0)) * (1.0 - splashPhase) * 1.2
+      : 0.0;
+    float fineRip = pow(max(0.0, sin(rDist * 5.6 - t * 6.5)), 16.0) * exp(-rDist * 0.28) * (0.16 + 0.45 * bass + 0.35 * slabE);
+    col += accentCol * (fineRip * 0.28 + shockGlow * 0.95 + splashGlow * 0.65)
+         + vec3(0.96, 0.98, 1.0) * (shockGlow * 0.65 + splashGlow * 0.85);
+  } else if (partId == PART_ECLIPSE) {
+    float lumaE = dot(reflCol, vec3(0.2126, 0.7152, 0.0722));
+    col = mix(styleMode < 0.5 ? vec3(0.014, 0.016, 0.022) : vec3(0.022, 0.032, 0.060), reflCol * 0.72, 0.24 + 0.56 * smoothstep(0.1, 0.9, lumaE));
+    col += accentCol * rimGlow * (0.45 + 0.95 * dropE + 0.55 * slabE + 0.45 * kick);
+    col += vec3(0.95, 0.97, 1.00) * (specKey * 1.4 + specBroad * 0.25);
+  } else if (partId == PART_SHOCK) {
+    float fadeS = 1.0 - shockPhase;
+    col = reflCol * 1.45 + mix(vec3(0.96, 0.98, 1.0), accentCol, 0.52) * (1.2 + 1.5 * kick) * fadeS;
+  } else if (partId == PART_PEARL) {
+    float lumaP = dot(reflCol, vec3(0.2126, 0.7152, 0.0722));
+    col = mix(styleMode < 0.5 ? vec3(0.04, 0.05, 0.07) : vec3(0.08, 0.12, 0.20), reflCol * 1.20, 0.32 + 0.68 * smoothstep(0.05, 0.85, lumaP));
+    col += accentCol * fresnel * (0.55 + 1.65 * bellFlash) + vec3(1.0) * specKey * (1.9 + 1.5 * bellFlash);
+  } else if (partId == PART_SHARD) {
+    vec3 disp = vec3(
+      sampleStudioEnv(refract(rd, n, 0.64), t, styleMode, slabE, dropE, bass, bellFlash).r,
+      sampleStudioEnv(refract(rd, n, 0.68), t, styleMode, slabE, dropE, bass, bellFlash).g,
+      sampleStudioEnv(refract(rd, n, 0.72), t, styleMode, slabE, dropE, bass, bellFlash).b
+    );
+    col = mix(disp * 1.32, reflCol * 1.42, 0.42 + 0.54 * fresnel) + vec3(1.0) * specKey * 2.6;
+  } else {
+    if (styleMode < 0.5) {
+      // A01 CYBERSIGIL CHROME
+      float luma = dot(reflCol, vec3(0.2126, 0.7152, 0.0722));
+      float chromeCurve = smoothstep(0.06, 0.92, luma);
+      vec3 chromeTone = mix(vec3(0.016, 0.018, 0.026), vec3(0.50, 0.54, 0.62), smoothstep(0.0, 0.48, chromeCurve));
+      chromeTone = mix(chromeTone, vec3(0.98, 0.99, 1.00), smoothstep(0.45, 0.95, chromeCurve));
+      col = mix(chromeTone, reflCol * 1.15, 0.48);
+      col += accentCol * rimGlow * (0.48 + 0.95 * dropE + 0.68 * kick + 0.48 * slabE);
+      col += vec3(1.0, 0.98, 0.96) * (specKey * 2.5 + specBroad * 0.36);
+    } else {
+      // A05 ANGELCORE SILVER FOIL: True holographic hot-stamped sterling foil (opalescent pearl-lilac / ice-cyan / champagne shimmer!)
+      float iridPhase = ndotv * 5.8 + p.y * 0.95 + p.x * 0.55 + t * 0.55;
+      vec3 holoFoil = vec3(
+        0.84 + 0.16 * sin(iridPhase + 0.2),
+        0.86 + 0.14 * sin(iridPhase + 2.2),
+        0.96 + 0.04 * sin(iridPhase + 4.0)
+      );
+      // High-contrast embossed silver-foil specular bands (deep sapphire-silver creases -> blazing mirror sterling highlights!)
+      float lumaA = dot(reflCol, vec3(0.2126, 0.7152, 0.0722));
+      vec3 foilBody = mix(vec3(0.04, 0.06, 0.14), reflCol * 1.24 * holoFoil, 0.30 + 0.70 * smoothstep(0.04, 0.88, lumaA));
+      col = foilBody;
+      // Opalescent lavender-ice grazing silver-foil rim!
+      vec3 holoRim = mix(vec3(0.72, 0.88, 1.00), vec3(0.92, 0.74, 1.00), 0.5 + 0.5 * sin(p.y * 2.2 + t));
+      col += holoRim * rimGlow * (0.78 + 0.92 * dropE + 0.62 * kick);
+      col += vec3(1.00, 0.99, 1.00) * (specKey * 2.9 + specBroad * 0.48);
+    }
+  }
+
+  float fog = 1.0 - exp(-dist * dist * 0.0022);
+  vec3 fogCol = styleMode < 0.5 ? vec3(0.007, 0.008, 0.013) : vec3(0.010, 0.016, 0.036);
+  col = mix(col, fogCol, clamp(fog, 0.0, 0.82));
+  return col;
+}
+
+uint packRgba8(vec4 c) {
+  uvec4 u = uvec4(clamp(c, 0.0, 1.0) * 255.0 + 0.5);
+  return u.r | (u.g << 8u) | (u.b << 16u) | (u.a << 24u);
+}
+
+void main() {
+  uint W = uint(u0.x);
+  uint H = uint(u0.y);
+  uint px = gl_GlobalInvocationID.x;
+  uint py = gl_GlobalInvocationID.y;
+  if (px >= W || py >= H) return;
+  uint outIdx = py * W + px;
+
+  float t = u0.z / max(u1.x, 1.0);
+  float splashPhase = extra[2].x;
+  float slabE = extra[2].z;
+  float bellFlash = extra[2].w;
+  float vacuumBlack = extra[3].x;
+  float camTargetY = extra[3].y;
+  float camRoll = extra[3].z;
+  float impactMode = extra[3].w;
+  float dropE = extra[4].x;
+  float shockPhase = extra[4].z;
+  float flareBoost = extra[4].w;
+  float auroraE = extra[5].z;
+  float styleMode = extra[5].w;
+
+  if (vacuumBlack > 0.95) {
+    diffuseRgba[outIdx] = packRgba8(vec4(0.006, 0.006, 0.009, 1.0));
+    normalRgba[outIdx] = packRgba8(vec4(0.5, 0.5, 1.0, 1.0));
+    depthOut[outIdx] = 50.0;
+    partIds[outIdx] = PART_SKY;
+    return;
+  }
+
+  vec2 uv = (vec2(float(px), float(py)) + 0.5) / vec2(float(W), float(H));
+  vec2 ndc = (uv * 2.0 - 1.0) * vec2(float(W) / float(H), -1.0);
+
+  float yaw = u3.x;
+  float pitch = u3.y;
+  float distCam = max(u3.z, 2.0);
+  vec3 target = vec3(0.0, camTargetY, 0.0);
+  vec3 ro = target + vec3(
+    sin(yaw) * cos(pitch) * distCam,
+    sin(pitch) * distCam,
+    cos(yaw) * cos(pitch) * distCam
+  );
+  ro.y = max(ro.y, WATER_Y + 0.30);
+
+  vec3 fwd = normalize(target - ro);
+  vec3 worldUp = abs(fwd.y) > 0.96 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
+  vec3 right = normalize(cross(fwd, worldUp));
+  vec3 up = cross(right, fwd);
+  if (abs(camRoll) > 1e-4) {
+    mat2 rm = rot2(camRoll);
+    vec3 r2 = right * rm[0][0] + up * rm[0][1];
+    vec3 u2 = right * rm[1][0] + up * rm[1][1];
+    right = r2;
+    up = u2;
+  }
+  float fov = 1.48;
+  vec3 rd = normalize(fwd * fov + right * ndc.x + up * ndc.y);
+
+  float tMarch = 0.05;
+  float maxDist = 28.0;
+  uint hitPart = PART_SKY;
+  float hitDist = maxDist;
+
+  for (int i = 0; i < 96; ++i) {
+    vec3 p = ro + rd * tMarch;
+    vec2 h = mapScene(p, t);
+    if (h.x < 0.0026) {
+      hitPart = uint(h.y + 0.5);
+      hitDist = tMarch;
+      break;
+    }
+    tMarch += h.x;
+    if (tMarch > maxDist) break;
+  }
+
+  if (rd.y < -0.001) {
+    float tW = (WATER_Y - ro.y) / rd.y;
+    if (tW > 0.05 && tW < hitDist && tW < maxDist) {
+      vec3 wp = ro + rd * tW;
+      float wh = waterHeight(wp.xz, t, extra[1].x, u1.w, slabE, shockPhase, dropE, splashPhase);
+      tW = (wh - ro.y) / rd.y;
+      if (tW > 0.05 && tW < hitDist) {
+        hitPart = PART_WATER;
+        hitDist = tW;
+      }
+    }
+  }
+
+  vec3 nWorld = vec3(0.0, 0.0, 1.0);
+  vec3 col;
+  if (hitPart == PART_SKY) {
+    col = sampleLiquidAuroraSky(rd, t, styleMode, slabE, dropE, u1.w, bellFlash, auroraE);
+    float vig = smoothstep(1.48, 0.25, length(ndc * vec2(0.95, 0.65)));
+    col *= mix(0.34, 1.0, vig);
+  } else {
+    col = shadeSurface(ro, rd, hitDist, hitPart, t, nWorld);
+  }
+
+  // Anisotropic 4-point cross-flare (refined so sculpted crowned helm & cuirass stay razor-sharp!)
+  vec2 flareCenter = vec2(0.0, 0.08 - camTargetY * 0.10);
+  vec2 fp = ndc - flareCenter;
+  float fH = exp(-abs(fp.y) * 68.0) * exp(-abs(fp.x) * 2.2);
+  float fV = exp(-abs(fp.x) * (styleMode > 0.5 ? 64.0 : 68.0)) * exp(-abs(fp.y) * (styleMode > 0.5 ? 2.4 : 2.8));
+  float fCore = exp(-dot(fp, fp) * 26.0);
+  float crossFlare = (fH + fV * (styleMode > 0.5 ? 0.85 : 0.45) + fCore * (styleMode > 0.5 ? 0.22 : 0.45)) * flareBoost;
+  vec3 flareTint = styleMode < 0.5
+    ? mix(vec3(0.96, 0.98, 1.0), vec3(0.94, 0.10, 0.18), 0.36)
+    : vec3(0.78, 0.90, 1.00);
+  col += flareTint * crossFlare * (styleMode > 0.5 ? 0.44 : 0.56);
+
+  // SIGNATURE A05 ANGELCORE SILVER-FOIL FLAIR OVERLAY (Twinkling 4-Point Foil Star Glints `✦` + Hot-Stamped Silver Filigree Frame!)
+  if (styleMode > 0.5 && impactMode < 0.5) {
+    // 1. Field of razor-sharp twinkling 4-point diamond stars (`✦`) floating across the wings, beads & sanctuary!
+    vec2 gUv = vec2(ndc.x, ndc.y) * 4.4;
+    vec2 gCell = floor(gUv);
+    vec2 gF = fract(gUv) - 0.5;
+    float rStar = hash12(gCell + 19.3);
+    if (rStar > 0.72) {
+      vec2 sOff = vec2(hash12(gCell + 3.1) - 0.5, hash12(gCell + 8.7) - 0.5) * 0.55;
+      vec2 sp2 = gF - sOff;
+      float pulse = pow(0.5 + 0.5 * sin(t * (3.2 + rStar * 3.5) + rStar * 42.0), 2.2);
+      // Crisp razor 4-point Angelcore star cross (`✦`)!
+      float starH = exp(-abs(sp2.y) * 54.0) * exp(-abs(sp2.x) * 9.0);
+      float starV = exp(-abs(sp2.x) * 54.0) * exp(-abs(sp2.y) * 9.0);
+      float starCore = exp(-dot(sp2, sp2) * 260.0);
+      float star = (starH + starV + starCore * 1.2) * (0.28 + 0.72 * pulse) * (0.65 + 0.65 * extra[0].y + 0.45 * u1.z);
+      vec3 starCol = mix(vec3(0.86, 0.94, 1.00), vec3(0.96, 0.82, 1.00), hash12(gCell + 71.1));
+      col += starCol * star * 1.15;
+    }
+
+    // 2. Delicate hot-stamped silver-foil hairline collector border + 4 corner diamond stars (`✦`)!
+    vec2 bDist = abs(uv - 0.5);
+    float outerBorder = (smoothstep(0.0018, 0.0, abs(bDist.x - 0.455)) * step(bDist.y, 0.470))
+                      + (smoothstep(0.0018, 0.0, abs(bDist.y - 0.470)) * step(bDist.x, 0.455));
+    float innerBorder = (smoothstep(0.0012, 0.0, abs(bDist.x - 0.443)) * step(bDist.y, 0.460))
+                      + (smoothstep(0.0012, 0.0, abs(bDist.y - 0.460)) * step(bDist.x, 0.443));
+    // Crisp 4-point corner foil stars at the 4 frame intersections!
+    vec2 cornerP = (bDist - vec2(0.455, 0.470)) * vec2(1.0, float(H) / float(W));
+    float cStar = exp(-abs(cornerP.y) * 320.0) * exp(-abs(cornerP.x) * 48.0)
+                + exp(-abs(cornerP.x) * 320.0) * exp(-abs(cornerP.y) * 48.0);
+    // Subtle iridescent holographic foil tint along the hairline frame
+    vec3 foilFrameTint = mix(vec3(0.76, 0.88, 1.00), vec3(0.95, 0.80, 1.00), 0.5 + 0.5 * sin(uv.x * 5.0 + uv.y * 7.0 + t * 1.8));
+    col += foilFrameTint * (outerBorder * 0.48 + innerBorder * 0.24 + cStar * 1.35);
+  }
+
+  // PRONOUNCED DUAL-PALETTE SAKUGA IMPACT FRAMES (Crimson Katana Slash for A01 Chrome | Ice-Sapphire Celestial Cross-Slash for A05 Angelcore!)
+  if (impactMode > 0.5) {
+    float isSculpture = (hitPart == PART_HERO || hitPart == PART_HALO || hitPart == PART_PEARL || hitPart == PART_SHARD || hitPart == PART_SHOCK) ? 1.0 : 0.0;
+    float isBgRing = (hitPart == PART_ECLIPSE) ? 1.0 : 0.0;
+    float ndv = max(dot(nWorld, -rd), 0.0);
+    float inkEdge = smoothstep(0.46, 0.14, ndv);
+    vec2 sp = ndc - vec2(0.0, 0.03);
+    float angS = atan(sp.y, sp.x);
+    float radS = length(sp);
+    float jitterRot = floor(u0.z) * 0.43;
+    float rays = pow(abs(sin(angS * 22.0 + jitterRot) * cos(angS * 9.0 - jitterRot * 1.3)), 3.2);
+    float speedLines = smoothstep(0.24, 0.64, rays) * smoothstep(0.14, 0.80, radS);
+    float fractureRing = exp(-abs(radS - (0.42 + 0.12 * impactMode)) * 28.0) * (0.55 + 0.45 * sin(angS * 14.0 + jitterRot));
+    float coreBurst = exp(-radS * 3.6);
+
+    vec3 impactAccent = styleMode < 0.5 ? vec3(0.94, 0.08, 0.16) : vec3(0.32, 0.68, 1.00);
+    vec3 darkInk = styleMode < 0.5 ? vec3(0.02, 0.02, 0.03) : vec3(0.02, 0.04, 0.10);
+
+    if (impactMode < 1.5) {
+      vec3 bg = mix(vec3(0.97, 0.97, 0.95), darkInk, clamp(speedLines * 0.94 + fractureRing * 0.8, 0.0, 1.0));
+      float slashOuter = exp(-abs(sp.y - sp.x * 0.08) * 32.0) * smoothstep(1.35, 0.0, abs(sp.x));
+      float slashCore  = exp(-abs(sp.y - sp.x * 0.08) * 110.0) * smoothstep(1.15, 0.0, abs(sp.x));
+      // Angelcore adds a vertical celestial cross-slash too!
+      if (styleMode > 0.5) {
+        slashOuter = max(slashOuter, exp(-abs(sp.x) * 34.0) * smoothstep(1.35, 0.0, abs(sp.y)));
+        slashCore  = max(slashCore,  exp(-abs(sp.x) * 115.0) * smoothstep(1.15, 0.0, abs(sp.y)));
+      }
+      vec3 bodyCol = mix(darkInk, vec3(0.98, 0.98, 1.00), pow(inkEdge, 1.5) * 0.92);
+      col = isSculpture > 0.5 ? bodyCol : (isBgRing > 0.5 ? darkInk * 1.8 : bg);
+      col = mix(col, impactAccent, clamp(slashOuter * 0.95 + coreBurst * 0.45, 0.0, 1.0));
+      col += vec3(1.0, 0.98, 0.98) * slashCore * 0.95;
+    } else if (impactMode < 2.5) {
+      vec3 bg = mix(darkInk, vec3(0.98, 0.98, 1.00), clamp(speedLines * 0.96, 0.0, 1.0));
+      bg += impactAccent * fractureRing * 1.15;
+      vec3 bodyCol = mix(vec3(1.00, 1.00, 1.00), impactAccent, inkEdge * 0.98);
+      col = isSculpture > 0.5 ? bodyCol : (isBgRing > 0.5 ? impactAccent : bg);
+      col += vec3(1.0, 0.98, 0.98) * coreBurst * 0.85;
+    } else {
+      col = col * 1.55 + impactAccent * (speedLines * 0.65 + inkEdge * isSculpture * 0.95 + fractureRing * 0.75);
+    }
+    col = clamp(col, 0.0, 1.0);
+    diffuseRgba[outIdx] = packRgba8(vec4(col, 1.0));
+    normalRgba[outIdx] = packRgba8(vec4(nWorld * 0.5 + 0.5, 1.0));
+    depthOut[outIdx] = hitDist;
+    partIds[outIdx] = hitPart;
+    return;
+  }
+
+  col *= u3.w * (1.0 - vacuumBlack);
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+
+  float grain = (hash12(vec2(float(px), float(py)) + fract(t * 17.3) * 100.0) - 0.5) * 0.015;
+  col = clamp(col + grain, 0.0, 1.0);
+
+  diffuseRgba[outIdx] = packRgba8(vec4(col, 1.0));
+  normalRgba[outIdx] = packRgba8(vec4(nWorld * 0.5 + 0.5, 1.0));
+  depthOut[outIdx] = hitDist;
+  partIds[outIdx] = hitPart;
+}

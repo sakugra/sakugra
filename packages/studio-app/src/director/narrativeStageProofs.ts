@@ -11,10 +11,10 @@ import {
 export type GroundedArchetypeId = 'crt_analog_room' | 'seated_tabletop_3d' | 'architectural_horizon' | 'found_footage_corridor';
 
 const RULES: readonly (readonly [GroundedArchetypeId, RegExp, string])[] = [
-  ['crt_analog_room', /\b(crt|tv|television|monitor|desk|vhs|analog|oscilloscope|tape reel|bedroom|editing room|meadow)\b/i, 'CRT editing desk'],
+  ['crt_analog_room', /\b(crt|tv|television|monitor|desk|vhs|analog|oscilloscope|tape reel|bedroom|editing room|meadow|minidv|nightshot|camcorder|piano|studio)\b/i, 'CRT editing desk'],
   ['seated_tabletop_3d', /\b(table|tabletop|poker|card game|board game|cafe|diner|showdown|seated|heist|cards)\b/i, 'Seated tabletop'],
-  ['found_footage_corridor', /\b(corridor|catacomb|hallway|found footage|backrooms|tunnel|stairwell|fluorescent|horror|stalker)\b/i, 'Perspective corridor'],
-  ['architectural_horizon', /\b(horizon|eclipse|cathedral|monolith|courtyard|skyline|bridge|brutalist|black hole|observatory)\b/i, 'Architectural horizon'],
+  ['found_footage_corridor', /\b(corridor|catacomb|hallway|found footage|backrooms|tunnel|stairwell|fluorescent|horror|stalker|abyssal|rov|submersible|garage|alley)\b/i, 'Perspective corridor'],
+  ['architectural_horizon', /\b(horizon|eclipse|cathedral|monolith|courtyard|skyline|bridge|brutalist|black hole|observatory|forest|ocean|rooftop|temple|city)\b/i, 'Architectural horizon'],
 ];
 
 export const GROUNDED_ARCHETYPE_IDS: readonly GroundedArchetypeId[] = RULES.map(([id]) => id);

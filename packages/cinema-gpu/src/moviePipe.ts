@@ -789,3 +789,5 @@ export function renderCinemaShotPreviewVulkan(opts: {
     if (!opts.runtimeDir) rmSync(runtimeDir, { recursive: true, force: true });
   }
 }
+
+export { buildQaProxyArgs, ensureQaProxyIfLarge, type QaProxyOptions, type QaProxyResult } from './qaProxy.ts';

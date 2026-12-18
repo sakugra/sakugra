@@ -1433,12 +1433,14 @@ struct VkComputeRunner {
   bool renderFrame(uint32_t width, uint32_t height,
                    const std::array<float, kUniformFloatCount>& uniforms,
                    const std::string& outPrefix, std::string& err,
-                   const FramePostFxInput* postFxIn = nullptr) {
+                   const FramePostFxInput* postFxIn = nullptr,
+                   bool streamRgba = false) {
     const VkDeviceSize pixelCount = static_cast<VkDeviceSize>(width) * static_cast<VkDeviceSize>(height);
     if (!ensureStorageCapacity(pixelCount, err)) return false;
 
     const bool runPostFx = postFxEnabled;
-    const bool writeGbuffers = !(runPostFx && skipGbufferWrite);
+    const bool writeGbuffers = !streamRgba && !(runPostFx && skipGbufferWrite);
+    const bool readbackDiffuseOnly = streamRgba && !runPostFx;
 
     PostFxUboData pfxData{};
     VkDeviceSize uploadOverlayBytes = 0;
@@ -1578,6 +1580,33 @@ struct VkComputeRunner {
       }
       vkCmdPipelineBarrier(cmdBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
                            0, 0, nullptr, 4, toHost.data(), 0, nullptr);
+    } else if (readbackDiffuseOnly) {
+      VkBufferMemoryBarrier toTransfer{};
+      toTransfer.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+      toTransfer.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+      toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+      toTransfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      toTransfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      toTransfer.buffer = devDiffuse.buffer;
+      toTransfer.offset = 0;
+      toTransfer.size = byteCount;
+      vkCmdPipelineBarrier(cmdBuf, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           0, 0, nullptr, 1, &toTransfer, 0, nullptr);
+
+      VkBufferCopy copyRegion{0, 0, byteCount};
+      vkCmdCopyBuffer(cmdBuf, devDiffuse.buffer, stageDiffuse.buffer, 1, &copyRegion);
+
+      VkBufferMemoryBarrier toHost{};
+      toHost.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+      toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+      toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+      toHost.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      toHost.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      toHost.buffer = stageDiffuse.buffer;
+      toHost.offset = 0;
+      toHost.size = byteCount;
+      vkCmdPipelineBarrier(cmdBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                           0, 0, nullptr, 1, &toHost, 0, nullptr);
     } else if (runPostFx) {
       std::array<VkBufferMemoryBarrier, 4> toPostFx{};
       for (size_t i = 0; i < 4; ++i) {
@@ -1708,6 +1737,17 @@ struct VkComputeRunner {
       return false;
     }
 
+    const size_t nBytes = static_cast<size_t>(byteCount);
+    if (streamRgba) {
+      const void* outPtr = runPostFx ? stageFinal.mapped : stageDiffuse.mapped;
+      const size_t written = std::fwrite(outPtr, 1, nBytes, stdout);
+      if (written != nBytes || std::fflush(stdout) != 0) {
+        err = "failed writing raw RGBA frame to stdout";
+        return false;
+      }
+      return true;
+    }
+
     // Ensure parent directory exists
     fs::path prefixPath(outPrefix);
     if (prefixPath.has_parent_path()) {
@@ -1730,7 +1770,6 @@ struct VkComputeRunner {
       return true;
     };
 
-    const size_t nBytes = static_cast<size_t>(byteCount);
     if (writeGbuffers) {
       if (!writeRaw("_diffuse.raw", stageDiffuse.mapped, nBytes)) return false;
       if (!writeRaw("_normal.raw", stageNormal.mapped, nBytes)) return false;
@@ -1757,10 +1796,10 @@ void printProbeError(const std::string& err) {
 void printUsage() {
   std::cerr << "Usage:\n"
             << "  sakugra_vk_march --probe\n"
-            << "  sakugra_vk_march --shader <spv> --width <W> --height <H> --uniforms <json-or-file> --out-prefix <prefix>\n"
+            << "  sakugra_vk_march --shader <spv> --width <W> --height <H> --uniforms <json-or-file> [--out-prefix <prefix> | --stream-rgba]\n"
             << "                   [--postfx-dir <dir>] [--postfx <json-or-file>] [--overlay-raw <path>] [--no-gbuffer-write]\n"
             << "  sakugra_vk_march --shader <spv> --width <W> --height <H> --batch <jsonl-file>\n"
-            << "                   [--postfx-dir <dir>] [--no-gbuffer-write]\n";
+            << "                   [--postfx-dir <dir>] [--no-gbuffer-write] [--stream-rgba]\n";
 }
 
 } // namespace
@@ -1777,6 +1816,7 @@ int main(int argc, char** argv) {
   std::string postfxArg;
   std::string overlayRawPath;
   bool noGbufferWrite = false;
+  bool streamRgba = false;
 
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -1809,6 +1849,8 @@ int main(int argc, char** argv) {
       overlayRawPath = needVal("--overlay-raw");
     } else if (a == "--no-gbuffer-write") {
       noGbufferWrite = true;
+    } else if (a == "--stream-rgba") {
+      streamRgba = true;
     } else if (a == "--help" || a == "-h") {
       printUsage();
       return 0;
@@ -1841,8 +1883,8 @@ int main(int argc, char** argv) {
     printUsage();
     return 2;
   }
-  if (batchPath.empty() && outPrefix.empty()) {
-    std::cerr << "Either --out-prefix or --batch is required.\n";
+  if (batchPath.empty() && outPrefix.empty() && !streamRgba) {
+    std::cerr << "Either --out-prefix, --batch, or --stream-rgba is required.\n";
     return 2;
   }
 
@@ -1852,7 +1894,7 @@ int main(int argc, char** argv) {
   }
 
   if (!postfxDir.empty()) {
-    if (!runner.initPostFxPipelines(postfxDir, noGbufferWrite, err)) {
+    if (!runner.initPostFxPipelines(postfxDir, noGbufferWrite || streamRgba, err)) {
       std::cerr << "Post-FX pipeline init error: " << err << "\n";
       return 1;
     }
@@ -1896,7 +1938,7 @@ int main(int argc, char** argv) {
       if (itPref != item.obj.end() && itPref->second.type == JsonVal::String) {
         fPrefix = itPref->second.str;
       }
-      if (fPrefix.empty()) {
+      if (fPrefix.empty() && !streamRgba) {
         std::cerr << "Missing outPrefix at batch line " << lineIdx << "\n";
         return 1;
       }
@@ -1938,14 +1980,24 @@ int main(int argc, char** argv) {
         pfxPtr = &pfxInput;
       }
 
-      if (!runner.renderFrame(fWidth, fHeight, uniforms, fPrefix, err, pfxPtr)) {
+      if (!runner.renderFrame(fWidth, fHeight, uniforms, fPrefix, err, pfxPtr, streamRgba)) {
         std::cerr << "Render error at batch line " << lineIdx << ": " << err << "\n";
         return 1;
       }
       ++renderedCount;
+      if (streamRgba) {
+        std::cerr << "{\"event\":\"frame\",\"index\":" << renderedCount
+                  << ",\"width\":" << fWidth << ",\"height\":" << fHeight << "}\n";
+        std::cerr.flush();
+      }
     }
-    std::cout << "{\"ok\":true,\"renderedFrames\":" << renderedCount
-              << ",\"postfx\":" << (runner.postFxEnabled ? "true" : "false") << "}\n";
+    if (streamRgba) {
+      std::cerr << "{\"ok\":true,\"renderedFrames\":" << renderedCount
+                << ",\"streamRgba\":true,\"postfx\":" << (runner.postFxEnabled ? "true" : "false") << "}\n";
+    } else {
+      std::cout << "{\"ok\":true,\"renderedFrames\":" << renderedCount
+                << ",\"postfx\":" << (runner.postFxEnabled ? "true" : "false") << "}\n";
+    }
     return 0;
   }
 
@@ -1964,12 +2016,17 @@ int main(int argc, char** argv) {
     singlePfx.overlayRawPath = overlayRawPath;
     singlePfxPtr = &singlePfx;
   }
-  if (!runner.renderFrame(width, height, uniforms, outPrefix, err, singlePfxPtr)) {
+  if (!runner.renderFrame(width, height, uniforms, outPrefix, err, singlePfxPtr, streamRgba)) {
     std::cerr << "Render error: " << err << "\n";
     return 1;
   }
-  std::cout << "{\"ok\":true,\"width\":" << width << ",\"height\":" << height
-            << ",\"outPrefix\":\"" << jsonEscape(outPrefix) << "\""
-            << ",\"postfx\":" << (runner.postFxEnabled ? "true" : "false") << "}\n";
+  if (streamRgba) {
+    std::cerr << "{\"ok\":true,\"width\":" << width << ",\"height\":" << height
+              << ",\"streamRgba\":true,\"postfx\":" << (runner.postFxEnabled ? "true" : "false") << "}\n";
+  } else {
+    std::cout << "{\"ok\":true,\"width\":" << width << ",\"height\":" << height
+              << ",\"outPrefix\":\"" << jsonEscape(outPrefix) << "\""
+              << ",\"postfx\":" << (runner.postFxEnabled ? "true" : "false") << "}\n";
+  }
   return 0;
 }

@@ -1,27 +1,53 @@
 # Sakugra Atelier
 
-Sakugra Atelier is a local, open-source studio for real-time work alongside Blender 5.3. One GNU GPLv3 codebase includes all 33 Zero-AI Style Cartridges. Keep your rig and keyframes in Blender and compare engraving, linocut and two-ink risograph treatments in Atelier.
+Sakugra Atelier is a local, open-source, deterministic Zero-AI creative engine built for real-time in-chat MCP co-direction and Blender 5.3 Live Co-Work. One GNU GPLv3 codebase ships all 33 Style Cartridges, 7 Sonic Cartridges, GPU style/VFX passes, and SHA-256 Zero-AI provenance receipts.
 
-## Quickstart
+## Option 1: One-Line MCP Server (Zero Clone)
 
-Install Blender 5.3, Node.js 24 or newer and pnpm 12.26.0. Download and extract the source from [Sakugra on GitHub](https://github.com/sakugra). From the folder containing `pnpm-workspace.yaml`, run the following commands.
+Requires **Node.js 24 or newer**. Add Sakugra to any MCP-compatible host:
 
-```sh
-pnpm install --frozen-lockfile
-node packages/studio-app/src/cli.ts serve
+```json
+{
+  "mcpServers": {
+    "sakugra": {
+      "command": "npx",
+      "args": ["-y", "github:sakugra/sakugra"]
+    }
+  }
+}
 ```
 
-1. Open the local studio address printed in the terminal. Leave the server running.
-2. In Blender, choose **Edit > Preferences > Add-ons > Install from Disk**. Select `tools/blender-sakugra-bridge/sakugra_blender_bridge.py` and enable the Sakugra bridge.
-3. Open a scene. In the 3D Viewport, press **N**, open **Sakugra** and choose a writable export folder. For live previews, enter the local studio URL and session token.
-4. Click **Export & Push to Sakugra**. Check the exported `.glb` and companion `.scene.json`. Change a pose and push again to review the new pose beside the original scene.
+Every chat thread automatically spawns an isolated real-time preview instance (`ui://sakugra/atelier.html`) so multiple conversations never collide and you can watch every tool call, Take A/B render, AOV pass peel, and audio sight plate live inside chat.
 
-## Sound and picture
+## Option 2: Full Source + Blender 5.3 Live Co-Work
 
-Pair CC0 symphony samples with foley recorded for individual gestures. For Gate 9 acoustic QA, listen through the cut and inspect `acoustic_sight_plate.png` against the picture. Check that impacts land on the intended frames, quiet passages stay clear and reverb tails finish cleanly. Verify at least 8 LU of loudness range and a true peak no higher than -1 dBTP.
+Install **Node.js 24+**, **pnpm 12+**, and optionally **Blender 5.3** and **FFmpeg**:
 
-Read the [artist output note](ARTIST_OUTPUT_NOTE.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [contributor guide](CONTRIBUTING.md).
+```sh
+git clone https://github.com/sakugra/sakugra.git
+cd sakugra
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+```
+
+Start the local loopback web studio or install the Blender 5.3 add-on:
+
+```sh
+node packages/studio-app/src/cli.ts serve
+node packages/studio-app/src/cli.ts install-blender-addon
+```
+
+1. Open the local studio URL printed in the terminal (`http://127.0.0.1:5185/`).
+2. In Blender 5.3, verify the **Sakugra Live Co-Work** add-on is enabled (or install `sakugra-blender-bridge.zip` from GitHub Releases).
+3. In the 3D Viewport, press **N**, open the **Sakugra** panel, and toggle live sync to stream poses, cameras, and beat markers beside Atelier.
+
+## Sound and Picture
+
+Pair CC0 symphony samples with foley recorded for individual gestures. For Gate 9 acoustic QA, inspect `acoustic_sight_plate.png` against the picture (at least 8 LU loudness range, true peak no higher than -1 dBTP, mono sub, wide air).
+
+Read [ARTIST_OUTPUT_NOTE.md](ARTIST_OUTPUT_NOTE.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support on Patreon
 
-[Support Sakugra on Patreon](https://www.patreon.com/Sakugra) to help fund development. Every cartridge is available without a membership.
+[Support Sakugra on Patreon](https://www.patreon.com/Sakugra) to help fund development. Every cartridge and feature is free and open under GPLv3 without a membership.

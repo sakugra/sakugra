@@ -45,10 +45,26 @@ export interface MusicPullSheetReport {
 
 function loadVaultIdsFromIndex(indexPath?: string): Set<string> | null {
   try {
-    const resolved =
-      indexPath ??
-      resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../vault/index.json');
-    const raw = readFileSync(resolved, 'utf8');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      indexPath,
+      process.env.SAKUGRA_REPO_ROOT ? resolve(process.env.SAKUGRA_REPO_ROOT, 'vault/index.json') : undefined,
+      resolve(here, '../vault/index.json'),
+      resolve(here, '../../vault/index.json'),
+      resolve(here, '../../../../../vault/index.json'),
+      resolve(process.cwd(), 'vault/index.json'),
+    ];
+    let raw: string | null = null;
+    for (const c of candidates) {
+      if (!c) continue;
+      try {
+        raw = readFileSync(c, 'utf8');
+        break;
+      } catch {
+        // try next candidate
+      }
+    }
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as { assets?: { id?: unknown }[] };
     if (!Array.isArray(parsed.assets)) return null;
     const ids = new Set<string>();

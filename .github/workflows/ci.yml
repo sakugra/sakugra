@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Core tests
+        run: pnpm vitest run packages/cinema-gpu/test/wave3-vfx-vulkan-blender.test.ts packages/studio-app/test/mcp-live-thread-watch.test.ts packages/studio-app/test/wave4-creative-mcp-tools.test.ts
+      - name: Smoke-test standalone bin/sakugra-mcp.mjs (zero node_modules)
+        run: |
+          node -e '
+            const { spawnSync } = require("node:child_process");
+            const bin = require("node:path").resolve("bin/sakugra-mcp.mjs");
+            const input = [
+              { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } },
+              { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+              { jsonrpc: "2.0", id: 3, method: "resources/read", params: { uri: "ui://sakugra/atelier.html" } },
+            ].map((m) => JSON.stringify(m)).join("\n") + "\n";
+            const r = spawnSync(process.execPath, [bin], { cwd: "/tmp", input, encoding: "utf8", timeout: 15000, maxBuffer: 8 * 1024 * 1024 });
+            if (r.error || r.status !== 0) { console.error(r.stderr); process.exit(1); }
+            const lines = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
+            if (lines.length < 3) throw new Error("expected 3 JSON-RPC replies");
+            if (lines[0].result.serverInfo.version !== "3.0.0") throw new Error("unexpected version");
+            if (!lines[2].result.contents[0].text.includes("sakugra_app_watch")) throw new Error("missing live preview client");
+            console.log("standalone MCP smoke OK:", lines[0].result.serverInfo);
+          '

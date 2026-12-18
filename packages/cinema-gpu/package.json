@@ -7,7 +7,10 @@
     ".": "./src/index.ts",
     "./node": "./src/moviePipe.ts",
     "./vulkan": "./src/vulkanComputeBackend.ts",
-    "./blender-cycles": "./src/blenderCyclesPasses.ts"
+    "./blender-cycles": "./src/blenderCyclesPasses.ts",
+    "./blender-orchestrator": "./src/blenderOrchestrator.ts",
+    "./vfx": "./src/gpuVfxEngine.ts",
+    "./wgsl": "./src/wgslShaders.ts"
   },
   "dependencies": {
     "@sakugra/contracts": "workspace:*",

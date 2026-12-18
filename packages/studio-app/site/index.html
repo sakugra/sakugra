@@ -7,12 +7,12 @@
 <meta name="description" content="Sakugra draws every frame with construction lines, a 3D rig, Verlet cloth and your own hand as mocap, then prints it like an engraving under a riso overprint. 33 deterministic style cartridges, 0 AI-generated pixels, $0 cloud GPU.">
 <meta name="theme-color" content="#F7F3EA">
 <link rel="icon" type="image/png" href="./assets/brand/f03-seal-64.png">
-<link rel="stylesheet" href="./styles.css?v=19">
-<script src="./act2RigData.js?v=19" defer></script>
-<script src="./act2RigHost.js?v=19" defer></script>
-<script src="./scrollEngine.js?v=19" defer></script>
-<script src="./scrollGpu.js?v=19" defer></script>
-<script src="./support.js?v=19" defer></script>
+<link rel="stylesheet" href="./styles.css?v=20">
+<script src="./act2RigData.js?v=20" defer></script>
+<script src="./act2RigHost.js?v=20" defer></script>
+<script src="./scrollEngine.js?v=20" defer></script>
+<script src="./scrollGpu.js?v=20" defer></script>
+<script src="./support.js?v=20" defer></script>
 </head>
 <body>
 <svg class="defs" aria-hidden="true" focusable="false">
@@ -46,7 +46,7 @@
 <a class="btn btn-primary" href="#story">Watch it draw</a>
 <a class="btn btn-text" href="https://github.com/sakugra/sakugra" rel="noopener">GPLv3 open source <span aria-hidden="true">→</span></a>
 </div>
-<p class="note">Open source under GPLv3 — a calm Second-Screen Companion Live Viewer sits beside Blender 5.3 while your LLM directs unified FilmDoc 3D-to-2D ink, cloth and 7 deterministic sonic cartridges. All 33 style cartridges, free.</p>
+<p class="note">Open source under GPLv3. Every chat thread spawns an isolated in-chat Live Preview alongside Blender 5.3 while your LLM directs GPU style shaders, 2D anime VFX, cloth, mocap, and 7 deterministic sonic cartridges. All 33 style cartridges, free.</p>
 </div>
 
 <figure class="proof" aria-labelledby="proof-cap">
@@ -286,15 +286,15 @@
 </form>
 <div class="mcp">
 <h3>Plug Sakugra into your agent</h3>
-<p>One command. It runs on your machine.</p>
+<p>One command (Node.js 24+). Runs locally with an isolated real-time preview inside every chat thread.</p>
 <div class="tabs" role="tablist" aria-label="MCP setup">
-<button type="button" role="tab" id="tab-cursor" aria-controls="mcp-cursor" aria-selected="true" data-tab="cursor">Cursor</button>
-<button type="button" role="tab" id="tab-harness" aria-controls="mcp-harness" aria-selected="false" tabindex="-1" data-tab="harness">Harness</button>
+<button type="button" role="tab" id="tab-cursor" aria-controls="mcp-cursor" aria-selected="true" data-tab="cursor">JSON (MCP)</button>
+<button type="button" role="tab" id="tab-harness" aria-controls="mcp-harness" aria-selected="false" tabindex="-1" data-tab="harness">TOML (CLI)</button>
 </div>
-<div class="tabpanel" role="tabpanel" id="mcp-cursor" aria-labelledby="tab-cursor"><pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["-y", "@sakugra/mcp"] } } }</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
+<div class="tabpanel" role="tabpanel" id="mcp-cursor" aria-labelledby="tab-cursor"><pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["-y", "github:sakugra/sakugra"] } } }</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
 <div class="tabpanel" role="tabpanel" id="mcp-harness" aria-labelledby="tab-harness" hidden><pre><code>[mcp.sakugra]
 <i>command</i> = "npx"
-<i>args</i> = ["-y", "@sakugra/mcp"]</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
+<i>args</i> = ["-y", "github:sakugra/sakugra"]</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
 </div>
 </article>
 </div>
@@ -313,7 +313,7 @@
 <a class="btn btn-text" href="./legal.html#terms">License</a>
 <a class="btn btn-text" href="./legal.html#privacy">Privacy</a>
 </p>
-<p class="dl-link"><a href="./download.html">Download for Linux, Windows &amp; macOS <span aria-hidden="true">→</span></a></p>
+<p class="dl-link"><a href="./download.html">Setup guide, MCP config &amp; Blender 5.3 add-on <span aria-hidden="true">→</span></a></p>
 </div>
 </section>
 </main>
@@ -323,7 +323,7 @@
 <svg class="foot-seal" aria-hidden="true"><use href="#mark"/></svg>
 <p class="foot-line">Printed with 0 AI-generated pixels. Every plate on this page was cut by code you can read.</p>
 <ul class="foot-links">
-<li><a href="./download.html">Download &amp; setup</a></li>
+<li><a href="./download.html">Setup &amp; MCP guide</a></li>
 <li><a href="./legal.html">Terms, privacy &amp; licenses</a></li>
 <li><a href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a></li>
 <li><a href="https://github.com/sakugra/sakugra" rel="noopener">Source on GitHub (GPLv3)</a></li>

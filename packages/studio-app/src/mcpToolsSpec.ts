@@ -650,20 +650,74 @@ export function startMcpStdioServerWith(callTool: ToolCallFn, opts: ToolCallCont
   });
 }
 
-/** Start a newline-delimited JSON-RPC 2.0 MCP server on stdin/stdout. */
+/** Start a dual-framing (NDJSON + Content-Length) JSON-RPC 2.0 MCP server on stdin/stdout with EPIPE protection. */
 export function startNewlineJsonRpcServer(handler: (msg: JsonRpcRequest) => Promise<Record<string, unknown> | null>): void {
-  let buf = '';
-  process.stdin.setEncoding('utf8');
-  process.stdin.on('data', (chunk: string) => {
-    buf += chunk;
-    let nl: number;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, nl).trim();
-      buf = buf.slice(nl + 1);
-      if (!line) continue;
-      let parsed: JsonRpcRequest;
-      try { parsed = JSON.parse(line) as JsonRpcRequest; } catch { process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`); continue; }
-      void handler(parsed).then((reply) => { if (reply) process.stdout.write(`${JSON.stringify(reply)}\n`); });
+  let buf: Buffer = Buffer.alloc(0);
+  let useContentLength = false;
+  let closed = false;
+  let stdinEnded = false;
+  let pending = 0;
+  const maybeExit = (): void => {
+    if (!stdinEnded || pending > 0) return;
+    if (process.stdout.writable && !process.stdout.destroyed && !closed) {
+      process.stdout.write('', () => process.exit(0));
+    } else {
+      process.exit(0);
+    }
+  };
+  process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EPIPE' || err.code === 'ERR_STREAM_DESTROYED') closed = true;
+  });
+  const send = (obj: Record<string, unknown>): void => {
+    if (closed || process.stdout.destroyed || !process.stdout.writable) return;
+    const json = JSON.stringify(obj);
+    try {
+      process.stdout.write(useContentLength ? `Content-Length: ${Buffer.byteLength(json, 'utf8')}\r\n\r\n${json}` : `${json}\n`);
+    } catch {
+      closed = true;
+    }
+  };
+  const dispatch = (raw: string): void => {
+    const line = raw.trim();
+    if (!line) return;
+    let parsed: JsonRpcRequest;
+    try { parsed = JSON.parse(line) as JsonRpcRequest; } catch { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); return; }
+    pending += 1;
+    void handler(parsed)
+      .then((reply) => { if (reply) send(reply); })
+      .catch((e: unknown) => {
+        if (parsed.id !== undefined) send({ jsonrpc: '2.0', id: parsed.id, error: { code: -32603, message: (e as Error)?.message ?? 'Internal error' } });
+      })
+      .finally(() => {
+        pending -= 1;
+        maybeExit();
+      });
+  };
+  process.stdin.on('end', () => {
+    stdinEnded = true;
+    maybeExit();
+  });
+  process.stdin.on('data', (chunk: Buffer) => {
+    buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
+    while (buf.length > 0) {
+      if (buf.subarray(0, Math.min(buf.length, 64)).toString('ascii').startsWith('Content-Length:')) {
+        useContentLength = true;
+        const sepIdx = buf.indexOf('\r\n\r\n');
+        if (sepIdx < 0) return;
+        const match = /Content-Length:\s*(\d+)/i.exec(buf.subarray(0, sepIdx).toString('ascii'));
+        if (!match) { buf = buf.subarray(sepIdx + 4); continue; }
+        const bodyLen = Number(match[1]), bodyStart = sepIdx + 4;
+        if (buf.length < bodyStart + bodyLen) return;
+        const bodyStr = buf.subarray(bodyStart, bodyStart + bodyLen).toString('utf8');
+        buf = buf.subarray(bodyStart + bodyLen);
+        dispatch(bodyStr);
+      } else {
+        const nl = buf.indexOf(0x0a);
+        if (nl < 0) return;
+        const lineStr = buf.subarray(0, nl).toString('utf8');
+        buf = buf.subarray(nl + 1);
+        dispatch(lineStr);
+      }
     }
   });
 }

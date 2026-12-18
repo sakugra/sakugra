@@ -20,7 +20,7 @@ export const DEFAULT_SITE_OUT_DIR = resolve(SITE_SOURCE_DIR, '../out/site');
 export const SITE_ASSET_FILES = ['index.html', 'legal.html', 'download.html', 'styles.css', 'act2RigHost.js', 'scrollEngine.js', 'scrollGpu.js', 'support.js', 'mark.svg'] as const;
 export const SITE_OPTIONAL_ASSET_FILES = ['act2RigData.js'] as const;
 /** Every `./*.css` / `./*.js` reference in the HTML must carry `?v=<this>`: the CDN keeps CSS/JS for hours. */
-export const SITE_CACHE_VERSION = 19;
+export const SITE_CACHE_VERSION = 20;
 /** Progressive WebGL2 live-ink overlay: optional, so it stays out of the first-view budget and under this raw-byte cap. */
 export const SITE_GPU_MAX_BYTES = 12_000;
 const PATREON_LINK_RE = /^https:\/\/(?:www\.)?patreon\.com\/[A-Za-z0-9_/-]+$/;
@@ -203,14 +203,6 @@ export function buildSakugraSite(opts: { outDir?: string } = {}): BuiltSiteSumma
   }
   const assetBytes = copySiteAssets(outDir, files);
   totalBytes += assetBytes;
-  const sumsSrc = join(SITE_SOURCE_DIR, 'downloads', 'SHA256SUMS.txt');
-  if (existsSync(sumsSrc)) {
-    const sumsBytes = new Uint8Array(readFileSync(sumsSrc));
-    mkdirSync(join(outDir, 'downloads'), { recursive: true });
-    writeFileSync(join(outDir, 'downloads', 'SHA256SUMS.txt'), sumsBytes);
-    files['downloads/SHA256SUMS.txt'] = { bytes: sumsBytes.byteLength, sha256: sha256Hex(sumsBytes) };
-    totalBytes += sumsBytes.byteLength;
-  }
   const headerBytes = new Uint8Array(Buffer.from(SITE_HEADERS_FILE, 'utf8'));
   writeFileSync(join(outDir, '_headers'), headerBytes);
   files['_headers'] = { bytes: headerBytes.byteLength, sha256: sha256Hex(headerBytes) };

@@ -294,12 +294,11 @@ const JS = `
     v.play().catch(() => {});
   }));
 
-  // ---- Founder Quickstart: automatic in the desktop window (?desktop=1) until dismissed; the header pill toggles it
+  // ---- Quickstart drawer: toggled from header pill
   openTab('idea');
   const qs = $('[data-qs]'), QK = 'sakugra.quickstart.dismissed', pill = $('[data-qs-toggle]');
   const showQs = (on) => { qs.hidden = !on; pill.setAttribute('aria-expanded', String(on)); };
-  let gone = null; try { gone = localStorage.getItem(QK); } catch (e) { /* storage blocked: show it every launch */ }
-  showQs(new URLSearchParams(location.search).get('desktop') === '1' && gone !== '1');
+  showQs(false);
   pill.addEventListener('click', () => showQs(qs.hidden));
   for (const b of document.querySelectorAll('[data-qs-tab]')) b.addEventListener('click', () => openTab(b.dataset.qsTab));
   $('[data-action=qs-dismiss]').addEventListener('click', () => { try { localStorage.setItem(QK, '1'); } catch (e) { /* session-only */ } showQs(false); });

@@ -1,0 +1,44 @@
+{
+  "id": "music.patches.velvet_clip_kick",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/velvet_clip_kick.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:velvet_clip_kick",
+    "music:velvet_cloud",
+    "music:kick",
+    "music:trap_kick",
+    "drum:kick"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "velvet_cloud",
+    "mono_kick",
+    "pitch_sweep_172_47",
+    "flat_top_clip"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+  "exports": [
+    "VELVET_CLOUD_VAULT_PATCHES.velvet_clip_kick"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+  "summary": "Velvet Cloud clipped earthquake kick: strictly mono 172 -> 47 Hz two-stage pitch sweep, crisp beater knock, and flat-top soft-hard clipping over 125 ms handing cleanly into the sustained sub.",
+  "instrument": "velvet_cloud",
+  "patch": {
+    "patchId": "velvet_clip_kick",
+    "sweepStartHz": 172,
+    "bodyHz": 47,
+    "kickHoldSec": 0.125,
+    "drive": 3.2,
+    "gain": 0.96
+  },
+  "module_sha256": "5b0230036c2bb1a24365d78c588c90781d9ac2dd1d38f4a95079aee7ffbe7d4e"
+}

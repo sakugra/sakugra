@@ -1,0 +1,45 @@
+{
+  "id": "music.patches.velvet_glide_sub",
+  "domain": "music",
+  "category": "patches",
+  "path": "vault/music/patches/velvet_glide_sub.json",
+  "origin": "deterministic_code",
+  "provides": [
+    "instrument:velvet_glide_sub",
+    "music:velvet_cloud",
+    "music:sub",
+    "music:sub_bass",
+    "music:808_sub"
+  ],
+  "tags": [
+    "phase_accumulated",
+    "48k",
+    "velvet_cloud",
+    "mono_sub",
+    "portamento",
+    "asymmetric_warmth"
+  ],
+  "license": "LicenseRef-Sakugra-Studio-Original",
+  "zero_ai_attestation": {
+    "ai_generated_pixels": 0,
+    "ai_generated_samples": 0,
+    "method": "deterministic phase-accumulated DSP with integer-hash noise, no generative weights"
+  },
+  "source": "Velvet Cloud DSP-Modeled Sound Suite (Sakugra original Float64 synthesis)",
+  "exports": [
+    "VELVET_CLOUD_VAULT_PATCHES.velvet_glide_sub"
+  ],
+  "module_source": "packages/sfx-foley/src/music/engine/inst/velvetCloudSuite.ts",
+  "summary": "Velvet Cloud sustained mono sub-bass: strictly mono (L === R) phase-accumulated sine with asymmetric soft warmth (H2 ~ -17 dB), 235 Hz LPF, and smooth S-curve portamento glide.",
+  "instrument": "velvet_cloud",
+  "patch": {
+    "patchId": "velvet_glide_sub",
+    "drive": 1.42,
+    "glideSec": 0.28,
+    "attackSec": 0.006,
+    "releaseSec": 0.038,
+    "tapeCents": 0,
+    "gain": 0.88
+  },
+  "module_sha256": "5b0230036c2bb1a24365d78c588c90781d9ac2dd1d38f4a95079aee7ffbe7d4e"
+}
