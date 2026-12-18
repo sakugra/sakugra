@@ -14,7 +14,7 @@ export const SAKUGRA_MCP_INSTRUCTIONS = [
   '  sakugra_vfx: composable GPU/CPU VFX pass graphs (8 AOV looks, characterOnly mask, analog optics, beat-drop operators, 2D anime cel cards) streamed live into chat.',
   '  sakugra_rig: 6-shape-key wet lip-sync, C2 smooth curved arcs with QA trail plates, and analytic 3D AABB anti-clipping pre-flight checks.',
   '  sakugra_blender: hardened Blender 5.3 multi-shard RDNA 4 safe renders (use_hiprt=False, <= 32 shader audit, 5-pass EEVEE AOV) streaming live frames into chat.',
-  '  sakugra_viewer: opens/checks the attached per-thread in-chat Live Preview (every verb also streams into it automatically; headless users never need a desktop window).',
+  '  sakugra_viewer { action: "open", sessionId }: call ONCE at the start of a creative thread to open ONE persistent per-thread live preview tab. Pass the same sessionId on all follow-up Sakugra calls so every frame, VFX pass, and edit streams live into that single tab without opening extra tabs.',
   'STAGE LOOP: create -> show A and B -> adjust until liked -> approve ONLY on the user\'s yes -> next stage -> export.',
   'ADVANCED (listed with SAKUGRA_MCP_SURFACE=full, always callable): sakugra_direct { prompt } one-shot; read its llmCoaching.',
   `DETAIL 0..100 (default ${DETAIL_DEFAULT}) compiles to 5 stops:`,

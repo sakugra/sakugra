@@ -384,12 +384,16 @@ async function applySnapshot(snap: Record<string, unknown>, preferPass?: string)
 
   const catalog = Array.isArray(snap.mediaCatalog) ? (snap.mediaCatalog as MediaMeta[]) : [];
   let newestPass: string | undefined = preferPass;
+  let lastChangedPass: string | undefined;
   for (const m of catalog) {
     const p = m.passName || 'final';
     const prev = passMap.get(p);
     passMap.set(p, m);
-    if (!newestPass && (!prev || prev.mediaId !== m.mediaId)) newestPass = p;
+    if (p !== 'audio_preview' && (!prev || prev.mediaId !== m.mediaId)) {
+      lastChangedPass = p;
+    }
   }
+  if (!newestPass && lastChangedPass) newestPass = lastChangedPass;
   renderPassBar();
 
   // Auto-load audio preview if newly present
@@ -398,7 +402,7 @@ async function applySnapshot(snap: Record<string, unknown>, preferPass?: string)
     if (!mediaCache.has(audMeta.mediaId)) void displayPass('audio_preview');
   }
 
-  const targetPass = newestPass || (passMap.has(activePass) ? activePass : passMap.has('video_mp4') ? 'video_mp4' : passMap.has('take_a') ? 'take_a' : passMap.keys().next().value);
+  const targetPass = newestPass || (passMap.has(activePass) ? activePass : passMap.has('final') ? 'final' : passMap.has('video_mp4') ? 'video_mp4' : passMap.has('take_a') ? 'take_a' : passMap.keys().next().value);
   if (targetPass && targetPass !== 'audio_preview') {
     await displayPass(targetPass);
   }
@@ -416,10 +420,10 @@ async function watchLoop(): Promise<void> {
       const evs = Array.isArray(s.events) ? (s.events as LiveEvent[]) : [];
       if (evs.length > 0) {
         appendFeed(evs);
-        const latestMediaEv = [...evs].reverse().find((e) => e.passName && e.passName !== 'audio_preview');
-        if (s.snapshot && typeof s.snapshot === 'object') {
-          await applySnapshot(s.snapshot as Record<string, unknown>, latestMediaEv?.passName);
-        }
+    const latestMediaEv = [...evs].reverse().find((e) => e.passName && e.passName !== 'audio_preview');
+    if (s.snapshot && typeof s.snapshot === 'object') {
+      await applySnapshot(s.snapshot as Record<string, unknown>, latestMediaEv?.passName);
+    }
         const lastEv = evs[evs.length - 1];
         if (lastEv.type === 'tool_error') setLiveBanner('error', `ERROR · ${lastEv.tool}`, 100, lastEv.message);
         else if (lastEv.type === 'tool_done') setStatus(`${lastEv.tool} complete · ${currentSessionId}`);

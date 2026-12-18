@@ -39,7 +39,6 @@ import {
 } from '@sakugra/contracts';
 import { getHumanSession, resolveSessionId } from '../humanSessionStore.ts';
 import { renderHumanProof } from '../humanProofRender.ts';
-import { SAKUGRA_APP_RESOURCE_URI } from '../mcpAppHtml.ts';
 import { makeError, type McpToolResult, type ToolCallContext } from '../mcpToolsSpec.ts';
 import { emitSessionEvent, registerSessionMedia } from './sessionRuntime.ts';
 
@@ -57,17 +56,10 @@ function makeOk(
   };
 }
 
-const LIVE_PREVIEW_META: Record<string, unknown> = {
-  ui: { resourceUri: SAKUGRA_APP_RESOURCE_URI },
-  'com.google.antigravity/ui': {
-    entrypoints: [{ type: 'aux_pane', title: 'Sakugra Atelier' }],
-  },
-};
-
 const sessionIdProp = {
   type: 'string',
   maxLength: 64,
-  description: 'Thread session id to keep live preview isolated per chat thread.',
+  description: 'Thread session id matching the open sakugra_viewer tab so progress and frames stream live in place.',
 } as const;
 
 export const CREATIVE_MCP_TOOLS = [
@@ -95,7 +87,6 @@ export const CREATIVE_MCP_TOOLS = [
       },
       additionalProperties: false,
     } as Record<string, unknown>,
-    _meta: LIVE_PREVIEW_META,
   },
   {
     name: 'sakugra_rig',
@@ -118,7 +109,6 @@ export const CREATIVE_MCP_TOOLS = [
       required: ['action'],
       additionalProperties: false,
     } as Record<string, unknown>,
-    _meta: LIVE_PREVIEW_META,
   },
   {
     name: 'sakugra_blender',
@@ -146,7 +136,6 @@ export const CREATIVE_MCP_TOOLS = [
       required: ['action'],
       additionalProperties: false,
     } as Record<string, unknown>,
-    _meta: LIVE_PREVIEW_META,
   },
 ] as const;
 
@@ -413,6 +402,16 @@ export async function handleCreativeMcpTool(
     }
     const finalRef = registerSessionMedia(sessionId, { tool: 'sakugra_vfx', mimeType: 'image/png', bytes: png, passName: 'final', label: 'VFX Final' });
     mediaRefs.push({ mediaId: finalRef.mediaId, passName: 'final', sha256: finalRef.sha256 });
+    emitSessionEvent(sessionId, {
+      type: 'tool_progress',
+      tool: 'sakugra_vfx',
+      phase: 'final_ready',
+      progressPct: 98,
+      message: `VFX complete: ${result.passesApplied.join(' -> ')} (${result.width}x${result.height})`,
+      mediaId: finalRef.mediaId,
+      mediaKind: 'image/png',
+      passName: 'final',
+    });
 
     const receipt = createProvenanceReceipt({
       bundleId: `sakugra-vfx-${pngSha.slice(0, 8)}`,
@@ -587,6 +586,7 @@ export async function handleCreativeMcpTool(
       eevee5PassAov,
       onProgress: (ev) => {
         let mediaId: string | undefined;
+        const framePass = `frame_${String(ev.frame).padStart(4, '0')}`;
         if (existsSync(ev.latestFramePath)) {
           try {
             const bytes = new Uint8Array(readFileSync(ev.latestFramePath));
@@ -594,8 +594,8 @@ export async function handleCreativeMcpTool(
               tool: 'sakugra_blender',
               mimeType: 'image/png',
               bytes,
-              passName: `frame_${String(ev.frame).padStart(4, '0')}`,
-              label: `Blender Shard ${ev.shardIndex + 1} · Frame ${ev.frame}`,
+              passName: framePass,
+              label: `Frame ${ev.frame} (Shard ${ev.shardIndex + 1})`,
             });
             mediaId = ref.mediaId;
           } catch {
@@ -608,7 +608,7 @@ export async function handleCreativeMcpTool(
           phase: `shard_${ev.shardIndex + 1}`,
           progressPct: Math.round((ev.completedFrames / Math.max(1, ev.totalFrames)) * 100),
           message: `Blender ${engine} Shard ${ev.shardIndex + 1}: frame ${ev.frame} (${ev.completedFrames}/${ev.totalFrames})`,
-          ...(mediaId ? { mediaId, mediaKind: 'image/png', passName: 'frame' } : {}),
+          ...(mediaId ? { mediaId, mediaKind: 'image/png', passName: framePass } : {}),
         });
       },
     });

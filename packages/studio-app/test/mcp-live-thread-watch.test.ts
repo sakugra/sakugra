@@ -22,14 +22,17 @@ describe('Wave 2: Per-thread real-time MCP Live Preview', () => {
     resetSessionRuntime();
   });
 
-  it('attaches ui://sakugra/atelier.html and aux_pane entrypoint to all 7 model verbs and registers app watch tools', async () => {
+  it('attaches ui://sakugra/atelier.html exclusively to sakugra_viewer (preventing duplicate tabs per edit) and registers app watch tools', async () => {
     const res = (await handleSakugraPluginJsonRpc({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })) as Any;
     const tools = res.result.tools as Any[];
-    for (const verb of ['sakugra_create', 'sakugra_adjust', 'sakugra_sketch', 'sakugra_approve', 'sakugra_import', 'sakugra_export', 'sakugra_viewer']) {
+    const viewer = tools.find((t) => t.name === 'sakugra_viewer');
+    expect(viewer).toBeDefined();
+    expect(viewer?._meta?.ui?.resourceUri).toBe(SAKUGRA_APP_RESOURCE_URI);
+    expect(viewer?._meta?.['com.google.antigravity/ui']?.entrypoints?.some((e: Any) => e.type === 'aux_pane')).toBe(true);
+    for (const verb of ['sakugra_create', 'sakugra_adjust', 'sakugra_sketch', 'sakugra_approve', 'sakugra_import', 'sakugra_export', 'sakugra_vfx', 'sakugra_rig', 'sakugra_blender']) {
       const def = tools.find((t) => t.name === verb);
       expect(def, verb).toBeDefined();
-      expect(def?._meta?.ui?.resourceUri, verb).toBe(SAKUGRA_APP_RESOURCE_URI);
-      expect(def?._meta?.['com.google.antigravity/ui']?.entrypoints?.some((e: Any) => e.type === 'aux_pane'), verb).toBe(true);
+      expect(def?._meta?.ui?.resourceUri, `${verb} must not spawn extra tabs`).toBeUndefined();
     }
     for (const appTool of ['sakugra_app_watch', 'sakugra_app_media', 'sakugra_app_sessions']) {
       const def = tools.find((t) => t.name === appTool);

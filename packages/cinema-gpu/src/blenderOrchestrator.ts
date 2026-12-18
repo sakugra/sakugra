@@ -178,8 +178,14 @@ export function buildHardenedBlenderShardScript(opts: {
     '',
     'job = json.load(open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8"))',
     'scn = bpy.context.scene',
-    `scn.render.engine = ${JSON.stringify(engineId)}`,
-    'if scn.render.engine == "BLENDER_EEVEE_NEXT":',
+    `if ${JSON.stringify(engineId)} == "BLENDER_EEVEE_NEXT":`,
+    '    try:',
+    '        scn.render.engine = "BLENDER_EEVEE"',
+    '    except TypeError:',
+    '        scn.render.engine = "BLENDER_EEVEE_NEXT"',
+    'else:',
+    `    scn.render.engine = ${JSON.stringify(engineId)}`,
+    'if scn.render.engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):',
     '    if hasattr(scn, "eevee"):',
     `        if hasattr(scn.eevee, "taa_render_samples"): scn.eevee.taa_render_samples = max(4, int(job.get("samples", ${opts.samples})))`,
     'else:',
@@ -324,7 +330,7 @@ export async function runBlenderMultiShard(opts: BlenderMultiShardOptions): Prom
         }),
         'utf8',
       );
-      const args: string[] = ['-b'];
+      const args: string[] = ['-b', '--python-exit-code', '1'];
       if (opts.blendPath) args.push(resolve(opts.blendPath));
       args.push('--python', scriptPath, '--', jobPath, ...(opts.extraArgs ?? []));
       const child = spawn(health.blenderPath!, args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });

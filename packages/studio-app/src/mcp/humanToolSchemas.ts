@@ -9,13 +9,6 @@ export const EXPORT_FORMATS = ['png', 'mp4', 'sprite_sheet', 'music_video', 'aud
 
 const str = { type: 'string' } as const;
 const dial = { type: 'number', minimum: 0, maximum: 100 } as const;
-const LIVE_PREVIEW_META: Record<string, unknown> = {
-  ui: { resourceUri: SAKUGRA_APP_RESOURCE_URI },
-  'com.google.antigravity/ui': {
-    entrypoints: [{ type: 'aux_pane', title: 'Sakugra Atelier' }],
-  },
-};
-
 const VIEWER_META: Record<string, unknown> = {
   ui: { resourceUri: SAKUGRA_APP_RESOURCE_URI },
   'com.google.antigravity/ui': {
@@ -26,19 +19,19 @@ const VIEWER_META: Record<string, unknown> = {
   },
 };
 
-const sessionIdProp = { type: 'string', maxLength: 64, description: 'Thread session id. sakugra_create auto-mints a fresh isolated session id when omitted; pass the returned sessionId on follow-up calls in the same thread.' } as const;
+const sessionIdProp = { type: 'string', maxLength: 64, description: 'Thread session id. Call sakugra_viewer once to open the single per-thread live preview tab, then pass the same sessionId on all follow-up Sakugra tools so updates stream in place without opening extra tabs.' } as const;
 const pickOf = (values: readonly string[]): Record<string, unknown> => ({ type: 'string', enum: [...values] });
 const tool = (
   name: string,
   description: string,
   properties: Record<string, unknown>,
   required: string[] = [],
-  _meta: Record<string, unknown> = LIVE_PREVIEW_META,
+  _meta?: Record<string, unknown>,
 ) => ({
   name,
   description,
   inputSchema: { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false } as Record<string, unknown>,
-  _meta,
+  ...(_meta ? { _meta } : {}),
 });
 
 export const HUMAN_MCP_TOOLS = [

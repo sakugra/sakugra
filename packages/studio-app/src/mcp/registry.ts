@@ -173,13 +173,14 @@ export async function callSakugraPluginTool(name: string, rawArgs: unknown = {},
       const resolvedSid = typeof finalResult.structured.sessionId === 'string' ? finalResult.structured.sessionId : trackedSessionId;
       const media = finalResult.isError ? [] : ingestToolResultMedia(resolvedSid, tool.name, finalResult);
       const textMsg = finalResult.content.find((b) => b.type === 'text')?.text ?? (finalResult.isError ? 'Tool failed' : `${tool.name} complete`);
+      const latestMedia = media.length > 0 ? media[media.length - 1] : undefined;
       emitSessionEvent(resolvedSid, {
         type: finalResult.isError ? 'tool_error' : 'tool_done',
         tool: tool.name,
         phase: finalResult.isError ? 'error' : 'done',
         progressPct: 100,
         message: textMsg.slice(0, 240),
-        ...(media.length ? { mediaId: media[0].mediaId, mediaKind: media[0].mimeType, passName: media[0].passName } : {}),
+        ...(latestMedia ? { mediaId: latestMedia.mediaId, mediaKind: latestMedia.mimeType, passName: latestMedia.passName } : {}),
         metrics: {
           ai_generated_pixels: 0,
           mediaCount: media.length,
