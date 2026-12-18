@@ -580,6 +580,7 @@ async function runCli(): Promise<void> {
 const isMain =
   typeof process !== 'undefined' &&
   process.argv[1] !== undefined &&
+  /renderMusicVideo\.[cm]?[jt]s$/.test(process.argv[1]) &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
 if (isMain) {
