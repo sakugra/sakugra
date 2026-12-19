@@ -1,6 +1,6 @@
 # Sakugra
 
-**[Website (`sakugra.com`)](https://sakugra.com)** · **[Support on Patreon](https://www.patreon.com/Sakugra)** · **[YouTube (`@Sakugra`)](https://www.youtube.com/@Sakugra)** · **[Latest Release (`v4.0.0`)](https://github.com/sakugra/sakugra/releases/latest)**
+**[Website (`sakugra.com`)](https://sakugra.com)** · **[Support on Patreon](https://www.patreon.com/Sakugra)** · **[YouTube (`@Sakugra`)](https://www.youtube.com/@Sakugra)** · **[X (`@sakugra_`)](https://x.com/sakugra_)** · **[Instagram (`@sakugra`)](https://www.instagram.com/sakugra/)** · **[TikTok (`@lev3rward`)](https://www.tiktok.com/@lev3rward)** · **[Latest Release (`v4.0.0`)](https://github.com/sakugra/sakugra/releases/latest)**
 
 **A real creative studio built for AI agents. Zero AI-generated pixels.**
 
@@ -65,4 +65,7 @@ Every tool, engine, shader, and feature in Sakugra stays free and open source un
 - **Patreon (Optional Support):** [patreon.com/Sakugra](https://www.patreon.com/Sakugra) (fund ongoing engine development, behind-the-scenes breakdowns, and open CC0 vault packs).
 - **Website & Interactive Sandbox:** [sakugra.com](https://sakugra.com)
 - **YouTube Showcases & Breakdowns:** [youtube.com/@Sakugra](https://www.youtube.com/@Sakugra)
+- **X (Updates & Drops):** [x.com/sakugra_](https://x.com/sakugra_)
+- **Instagram (Reels & Stills):** [instagram.com/sakugra](https://www.instagram.com/sakugra/)
+- **TikTok:** [tiktok.com/@lev3rward](https://www.tiktok.com/@lev3rward)
 - **Support & Feedback:** `sakugrahelp@gmail.com`
