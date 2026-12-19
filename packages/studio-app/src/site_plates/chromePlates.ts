@@ -202,115 +202,103 @@ function drawChromeWindowFrame(
 }
 
 /**
- * Analytic Y2K Liquid-Chrome Sakugra Emblem (PFP master & favicon).
- * Precision 60-tick vernier bezel + sculpted 3D chrome dividers blade + orbital prism ring + lens glints.
+ * Analytic Architectural Machined-Chrome Sakugra S-Aperture Emblem (PFP master & favicon).
+ * Matches `mark.svg` and `renderSakugraPluginLogoSvg()` 1:1 with true sculpted bevel normals,
+ * brushed satin-titanium chrome reflections, obsidian monolith field, and vermilion studio tally core.
  */
 export function renderChromeSealRgba(n: number): Uint8Array {
   const rgba = new Uint8Array(n * n * 4);
   const invN = 1 / n;
-  const segDist = (ux: number, uy: number, ax: number, ay: number, bx: number, by: number): [number, number] => {
-    const ex = bx - ax;
-    const ey = by - ay;
-    const t = clamp01(((ux - ax) * ex + (uy - ay) * ey) / (ex * ex + ey * ey));
-    return [Math.hypot(ux - ax - ex * t, uy - ay - ey * t), t];
+  // Exact 2D polygon SDF matching the 512x512 Swiss-chamfered S-monolith SVG (180-deg symmetric, wide 46px optical slit)
+  const toNorm = (pts: readonly [number, number][]): [number, number][] =>
+    pts.map(([x, y]) => [((x - 256) / 256) * 0.98, ((y - 256) / 256) * 0.98]);
+  const upperPoly = toNorm([
+    [370, 106], [196, 106], [138, 164], [138, 200], [330, 254], [352, 202], [218, 164], [370, 164],
+  ]);
+  const lowerPoly = toNorm([
+    [142, 406], [316, 406], [374, 348], [374, 312], [182, 258], [160, 310], [294, 348], [142, 348],
+  ]);
+  const polySdf = (pu: number, pv: number, pts: readonly [number, number][]): number => {
+    let d2 = 1e9;
+    let s = 1;
+    const len = pts.length;
+    for (let i = 0, j = len - 1; i < len; j = i++) {
+      const [ax, ay] = pts[j];
+      const [bx, by] = pts[i];
+      const ex = bx - ax;
+      const ey = by - ay;
+      const wx = pu - ax;
+      const wy = pv - ay;
+      const t = clamp01((wx * ex + wy * ey) / Math.max(1e-8, ex * ex + ey * ey));
+      const dx = wx - ex * t;
+      const dy = wy - ey * t;
+      const dd = dx * dx + dy * dy;
+      if (dd < d2) d2 = dd;
+      const c1 = pv >= ay;
+      const c2 = pv < by;
+      const c3 = ex * wy > ey * wx;
+      if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+    }
+    return s * Math.sqrt(d2);
   };
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * invN * 2 - 1;
       const v = (j + 0.5) * invN * 2 - 1;
       const r = Math.hypot(u, v);
-      const ang = Math.atan2(v, u);
 
-      const radialGlow = Math.exp(-r * r * 2.1);
-      let cr = 5 + radialGlow * 13;
-      let cg = 7 + radialGlow * 24;
-      let cb = 16 + radialGlow * 46;
+      // Deep matte museum-obsidian plate with whisper-soft studio top key light
+      const keySpot = Math.exp(-((u + 0.14) * (u + 0.14) + (v + 0.28) * (v + 0.28)) * 1.65);
+      let cr = 7 + keySpot * 11;
+      let cg = 8 + keySpot * 13;
+      let cb = 13 + keySpot * 20;
 
-      // Precision 60-tick vernier + 12 major compass ticks
-      const ring1 = smoothstep(0.011, 0.002, Math.abs(r - 0.81));
-      const ring2 = smoothstep(0.008, 0.001, Math.abs(r - 0.65));
-      const fineTick = smoothstep(0.94, 0.995, Math.cos(ang * 60)) * smoothstep(0.75, 0.77, r) * smoothstep(0.83, 0.81, r);
-      const majorTick = smoothstep(0.96, 0.998, Math.cos(ang * 12)) * smoothstep(0.70, 0.72, r) * smoothstep(0.84, 0.82, r);
-      const hud = ring1 * 0.38 + ring2 * 0.25 + fineTick * 0.45 + majorTick * 0.85;
-      cr += hud * 55;
-      cg += hud * 230;
-      cb += hud * 255;
+      // Ultra-subtle architectural alignment ring
+      const alignRing = smoothstep(0.008, 0.002, Math.abs(r - 0.80));
+      cr += alignRing * 24;
+      cg += alignRing * 28;
+      cb += alignRing * 36;
 
-      // Sculpted CNC liquid-chrome outer bezel ring
-      const rimDist = Math.abs(r - 0.895) - 0.056;
-      if (rimDist < 0.015) {
-        const cov = smoothstep(0.015, -0.005, rimDist);
-        const h = Math.sqrt(Math.max(0, 1 - Math.pow((r - 0.895) / 0.058, 2)));
-        const nx = (u / Math.max(0.001, r)) * ((r - 0.895) / 0.058);
-        const ny = (v / Math.max(0.001, r)) * ((r - 0.895) / 0.058);
-        const nz = Math.max(0.15, h);
-        const [er, eg, eb] = sampleChromeEnv(nx * 1.45, -ny * 1.45 + 0.16, nz);
-        cr = mix(cr, clamp(er * 248, 0, 255), cov);
-        cg = mix(cg, clamp(eg * 252, 0, 255), cov);
-        cb = mix(cb, clamp(eb * 255, 0, 255), cov);
+      // Razor-thin precision brushed-titanium outer rim (never clunky)
+      const rimDist = Math.abs(r - 0.938) - 0.014;
+      if (rimDist < 0.008) {
+        const cov = smoothstep(0.008, -0.003, rimDist);
+        const rimHighlight = 0.32 + 0.68 * clamp01((-u * 0.65 - v * 0.75 + 0.5) * 0.82);
+        cr = mix(cr, clamp(86 + rimHighlight * 158, 0, 255), cov);
+        cg = mix(cg, clamp(94 + rimHighlight * 155, 0, 255), cov);
+        cb = mix(cb, clamp(112 + rimHighlight * 143, 0, 255), cov);
       }
 
-      // Dual iridescent Y2K orbital plasma ring
-      const ex = u * Math.cos(0.48) - v * Math.sin(0.48);
-      const ey = u * Math.sin(0.48) + v * Math.cos(0.48);
-      const orbitD = Math.abs(Math.hypot(ex * 0.85, ey * 2.18) - 0.63);
-      const orbitGlow = Math.exp(-orbitD * 20);
-      const orbitCore = smoothstep(0.04, 0.006, orbitD);
-      const prismT = 0.5 + 0.5 * Math.sin(ang * 2.0 + 0.8);
-      cr += orbitGlow * mix(0, 255, prismT) * 0.58 + orbitCore * 255;
-      cg += orbitGlow * mix(240, 44, prismT) * 0.58 + orbitCore * 252;
-      cb += orbitGlow * mix(255, 245, prismT) * 0.68 + orbitCore * 255;
+      const dUp = polySdf(u, v, upperPoly);
+      const dLo = polySdf(u, v, lowerPoly);
+      const dMark = Math.min(dUp, dLo);
+      const isUpper = dUp <= dLo;
 
-      // Sculpted 3D Liquid-Chrome Sakugra Dividers + 4-Point Cyber Star
-      const hx = 0.0;
-      const hy = -0.34;
-      const evalEmblem = (pu: number, pv: number): number => {
-        const [aL, taL] = segDist(pu, pv, hx, hy, -0.43, 0.57);
-        const [aR, taR] = segDist(pu, pv, hx, hy, 0.43, 0.57);
-        const l1 = aL - (0.14 * (1 - taL) + 0.024 * taL);
-        const l2 = aR - (0.14 * (1 - taR) + 0.024 * taR);
-        const [aT] = segDist(pu, pv, 0, -0.69, 0, -0.34);
-        const crn = Math.min(aT - 0.056, Math.hypot(pu, pv + 0.65) - 0.098);
-        const hng = Math.hypot(pu - hx, pv - hy) - 0.17;
-        const ar = Math.hypot(pu - hx, pv - hy);
-        const ca = Math.max(Math.abs(ar - 0.56) - 0.044, Math.abs(pu) - 0.34, -(pv - 0.05));
-        const st = (Math.pow(Math.abs(pu), 0.55) + Math.pow(Math.abs(pv - 0.18), 0.55) - 0.53) * 0.24;
-        return smin(Math.min(l1, l2, crn, hng, ca), st, 0.045);
-      };
-      const emblemD = evalEmblem(u, v);
-
-      // Razor obsidian cutout halo so silhouette stays ultra-readable at 32px
-      const halo = smoothstep(0.058, 0.005, emblemD);
-      cr = mix(cr, 3, halo * 0.94);
-      cg = mix(cg, 5, halo * 0.94);
-      cb = mix(cb, 13, halo * 0.94);
-
-      if (emblemD < 0.008) {
-        const cov = smoothstep(0.008, -0.006, emblemD);
-        const eps = 0.006;
-        const gx = (evalEmblem(u + eps, v) - evalEmblem(u - eps, v)) / (2 * eps);
-        const gy = (evalEmblem(u, v + eps) - evalEmblem(u, v - eps)) / (2 * eps);
-        const depth = clamp01(-emblemD / 0.12);
-        const bevel = Math.sqrt(Math.max(0.04, 1 - Math.pow(1 - depth, 2)));
-        const nLen = Math.hypot(gx, gy, bevel * 1.15);
-        const nx = gx / nLen;
-        const ny = -gy / nLen;
-        const nz = (bevel * 1.15) / nLen;
-        const [er, eg, eb] = sampleChromeEnv(nx * 1.4 + u * 0.35, ny * 1.4 - v * 0.25, nz);
-        const spec = Math.pow(clamp01(nx * -0.45 + ny * 0.65 + nz * 0.62), 14);
-        cr = mix(cr, clamp((er * 246 + spec * 190) * (0.95 + 0.18 * depth), 0, 255), cov);
-        cg = mix(cg, clamp((eg * 250 + spec * 195) * (0.95 + 0.18 * depth), 0, 255), cov);
-        cb = mix(cb, clamp((eb * 255 + spec * 205) * (0.95 + 0.18 * depth), 0, 255), cov);
+      if (dMark < 0.008) {
+        const cov = smoothstep(0.008, -0.005, dMark);
+        const eps = 0.004;
+        const activePoly = isUpper ? upperPoly : lowerPoly;
+        const gx = (polySdf(u + eps, v, activePoly) - polySdf(u - eps, v, activePoly)) / (2 * eps);
+        const gy = (polySdf(u, v + eps, activePoly) - polySdf(u, v - eps, activePoly)) / (2 * eps);
+        // Clean flat architectural anodized-silver face with razor specular edge catchlight
+        const edgeBand = smoothstep(0.022, 0.0, -dMark);
+        const edgeCatch = clamp01((-gx * 0.55 - gy * 0.8) * 0.7 + 0.35) * edgeBand;
+        const sweep = 0.84 + 0.16 * clamp01((-u * 0.75 - v * 0.65 + 0.6) * 0.9);
+        const faceR = isUpper ? 244 * sweep : 186 * sweep;
+        const faceG = isUpper ? 247 * sweep : 196 * sweep;
+        const faceB = isUpper ? 252 * sweep : 214 * sweep;
+        cr = mix(cr, clamp(faceR + edgeCatch * 42, 0, 255), cov);
+        cg = mix(cg, clamp(faceG + edgeCatch * 46, 0, 255), cov);
+        cb = mix(cb, clamp(faceB + edgeCatch * 54, 0, 255), cov);
       }
 
-      // Redline vermilion ruby core rivet
-      const rivetD = Math.hypot(u - hx, v - hy) - 0.068;
-      if (rivetD < 0.01) {
-        const rc = smoothstep(0.01, -0.004, rivetD);
-        const hot = Math.exp(-Math.pow((u - hx + 0.022) * 26, 2) - Math.pow((v - hy + 0.022) * 26, 2));
+      // Crisp flat matte studio vermilion tally core centered cleanly inside the wide diagonal slit
+      const coreD = r - 0.048;
+      if (coreD < 0.008) {
+        const rc = smoothstep(0.008, -0.004, coreD);
         cr = mix(cr, 255, rc);
-        cg = mix(cg, clamp(42 + hot * 213, 0, 255), rc);
-        cb = mix(cb, clamp(30 + hot * 225, 0, 255), rc);
+        cg = mix(cg, 45, rc);
+        cb = mix(cb, 32, rc);
       }
 
       const o = (j * n + i) * 4;
@@ -319,10 +307,6 @@ export function renderChromeSealRgba(n: number): Uint8Array {
       rgba[o + 2] = Math.round(clamp(cb, 0, 255));
       rgba[o + 3] = 255;
     }
-  }
-  if (n >= 128) {
-    drawStarFlare(rgba, n, n, Math.round(n * 0.5), Math.round(n * 0.17), Math.round(n * 0.06));
-    drawStarFlare(rgba, n, n, Math.round(n * 0.72), Math.round(n * 0.42), Math.round(n * 0.045));
   }
   return rgba;
 }

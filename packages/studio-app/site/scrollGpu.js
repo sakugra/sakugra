@@ -10,6 +10,7 @@
     frames: 0,
     drs: 0.72,
     steps: 36,
+    reveal: 0,
     mode: 0,
     chaos: 0.45,
     boost: 0,
@@ -312,6 +313,12 @@ void main(){
 
   function frame(now) {
     if (dead || document.hidden) { raf = 0; lastTs = 0; return; }
+    // Rest zero-GPU when user is resting on the quiet architectural Hero (reveal < 0.02)!
+    if (api.reveal < 0.02 && api.frames > 0) {
+      lastTs = 0;
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     if (lastTs > 0) {
       const dt = now - lastTs;
       if (dt > 2 && dt < 250) {

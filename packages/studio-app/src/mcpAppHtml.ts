@@ -34,18 +34,28 @@ function resolveMcpAppClientScript(): string {
 export const SAKUGRA_APP_RESOURCE_URI = 'ui://sakugra/atelier.html';
 export const SAKUGRA_APP_MIME_TYPE = 'text/html;profile=mcp-app';
 
-const MARK_PLATE = '<rect width="512" height="512" rx="112" fill="#f2ead9"/>';
-
 /**
- * Plugin logo: the Dividers seal scaled to 0.86 (>= 10% breathing margin on every side) on an ink-rimmed paper
- * plate, so it reads on light and dark host themes alike.
+ * Plugin logo: sculpted architectural Sakugra S-aperture monolith scaled cleanly to 0.86
+ * (>= 10% breathing margin on every side) on a matte obsidian squircle with brushed titanium rim,
+ * so it reads crisp at 16px, 32px, and 512px on light and dark host themes alike.
  */
 export function renderSakugraPluginLogoSvg(): string {
-  const mark = renderSakugraDividersMarkSvg({ size: 512, theme: 'light', rounded: true });
-  if (!mark.includes(MARK_PLATE)) throw new Error('renderSakugraPluginLogoSvg: dividers mark plate changed');
-  return mark
-    .replace(MARK_PLATE, '<rect x="8" y="8" width="496" height="496" rx="104" fill="#f2ead9" stroke="#12100e" stroke-width="16"/><g transform="translate(256 256) scale(0.86) translate(-256 -256)">')
-    .replace('</svg>', '</g></svg>');
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Sakugra Studio Monolith">',
+    '<defs>',
+    '<linearGradient id="skp-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0d1017"/><stop offset="55%" stop-color="#07080d"/><stop offset="100%" stop-color="#040508"/></linearGradient>',
+    '<linearGradient id="skp-rim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#eef3fc"/><stop offset="48%" stop-color="#48536a"/><stop offset="100%" stop-color="#b8c6e0"/></linearGradient>',
+    '<linearGradient id="skp-top" x1="10%" y1="0%" x2="90%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="48%" stop-color="#dde4f2"/><stop offset="76%" stop-color="#96a3bc"/><stop offset="100%" stop-color="#eff4fc"/></linearGradient>',
+    '<linearGradient id="skp-bot" x1="90%" y1="100%" x2="10%" y2="0%"><stop offset="0%" stop-color="#f0f4fc"/><stop offset="48%" stop-color="#b9c4da"/><stop offset="78%" stop-color="#707d98"/><stop offset="100%" stop-color="#dce6f7"/></linearGradient>',
+    '</defs>',
+    '<rect x="10" y="10" width="492" height="492" rx="112" fill="url(#skp-bg)" stroke="url(#skp-rim)" stroke-width="8"/>',
+    '<g transform="translate(256 256) scale(0.86) translate(-256 -256)">',
+    '<circle cx="256" cy="256" r="204" fill="none" stroke="#dbe5f8" stroke-opacity="0.12" stroke-width="2"/>',
+    '<path d="M370 106 L196 106 L138 164 L138 200 L330 254 L352 202 L218 164 L370 164 Z" fill="url(#skp-top)"/>',
+    '<path d="M142 406 L316 406 L374 348 L374 312 L182 258 L160 310 L294 348 L142 348 Z" fill="url(#skp-bot)"/>',
+    '<circle cx="256" cy="256" r="12" fill="#ff2d20"/>',
+    '</g></svg>',
+  ].join('');
 }
 
 const ICON_INKS = [[0xf2, 0xea, 0xd9], [0x12, 0x10, 0x0e], [0xff, 0x3f, 0x2e], [0x1d, 0x3b, 0x72]] as const;

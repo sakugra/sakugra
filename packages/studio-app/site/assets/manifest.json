@@ -1,7 +1,7 @@
 {
   "generator": "packages/studio-app/src/site_plates/bake.ts",
   "ai_generated_pixels": 0,
-  "total_bytes": 2432613,
+  "total_bytes": 2400926,
   "plates": [
     {
       "plate": "HERO",
@@ -69,16 +69,16 @@
       "path": "brand/chrome-seal-128.png",
       "width": 128,
       "height": 128,
-      "bytes": 27225,
-      "sha256": "74c3ad010f7c5f95431984a95f03734689c4d57fe4df3881bca020285a2d99d2",
+      "bytes": 2379,
+      "sha256": "c043a07d56241e1d850b9ac3e5fc0660e82a395e98f561a39306cb8f5c15936d",
       "ai_generated_pixels": 0
     },
     {
       "path": "brand/chrome-seal-64.png",
       "width": 64,
       "height": 64,
-      "bytes": 8154,
-      "sha256": "64b0ae435f45ddc49f964e4e3a4293e07b4b67745afad050cefef0448015f886",
+      "bytes": 1313,
+      "sha256": "2707fd35d958c8363b2ebb3d9cee06bbc575c67a54bdb22cd0cd87e05f253833",
       "ai_generated_pixels": 0
     },
     {

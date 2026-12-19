@@ -43,6 +43,7 @@
     maxScroll: 1,
     tunnelTop: 0,
     tunnelSpan: 1,
+    thresholdTop: 520,
     conveyorTop: 0,
     conveyorSpan: 1,
     conveyorMaxX: 0,
@@ -130,6 +131,7 @@
   const heroDragHandle = $('[data-hero-drag]');
   const heroResetBtn = $('[data-hero-reset]');
   const heroStatus = $('[data-hero-status]');
+  const chromeThreshold = $('[data-chrome-threshold]');
 
   const stageCanvas = $('#stage-canvas');
   // Standard alpha:true avoids Chromium Viz occlusion-culler hole bug inside position:sticky on mobile!
@@ -156,6 +158,9 @@
     metrics.vw = innerWidth;
     metrics.vh = innerHeight;
     metrics.maxScroll = Math.max(1, docEl.scrollHeight - innerHeight);
+    if (chromeThreshold) {
+      metrics.thresholdTop = Math.max(220, docTop(chromeThreshold));
+    }
     if (tunnelRunway) {
       metrics.tunnelTop = docTop(tunnelRunway);
       metrics.tunnelSpan = Math.max(1, tunnelRunway.offsetHeight - innerHeight);
@@ -1006,6 +1011,13 @@
     const targetBoost = state.holdingBoost ? 1 : clamp(Math.abs(state.smoothVel) * 3.8, 0, 0.85);
     state.boost += (targetBoost - state.boost) * 0.14;
 
+    // Deliberate Act 01 (Architectural Hero) -> Act 02 (Live WebGL2 Chrome Theater) scroll reveal!
+    const revealStart = Math.max(120, metrics.thresholdTop - metrics.vh * 0.72);
+    const revealEnd = Math.max(revealStart + 180, metrics.thresholdTop - metrics.vh * 0.14);
+    const chromeReveal = clamp((y - revealStart) / Math.max(1, revealEnd - revealStart), 0, 1);
+    docEl.style.setProperty('--chrome-reveal', chromeReveal.toFixed(3));
+    document.body.classList.toggle('chrome-stage', chromeReveal > 0.35);
+
     const g = gpu();
     if (g) {
       g.scroll = state.progress;
@@ -1013,7 +1025,8 @@
       g.boost = state.boost;
       g.ptrX = state.ptrX;
       g.ptrY = state.ptrY;
-    } else {
+      g.reveal = chromeReveal;
+    } else if (chromeReveal > 0.05) {
       drawBgFallback(now);
     }
 
@@ -1025,7 +1038,7 @@
       docEl.style.setProperty('--scroll-stretch', stretch.toFixed(3));
       docEl.style.setProperty('--rgb-split', `${rgb.toFixed(1)}px`);
 
-      if (heroWin && metrics.vw > 980) {
+      if (heroWin && heroDragHandle && metrics.vw > 980) {
         const rx = (-state.ptrY * 6.5 + state.smoothVel * 12).toFixed(2);
         const ry = (state.ptrX * 8.5).toFixed(2);
         heroWin.style.transform = `translate3d(${state.dragX}px,${state.dragY}px,0) rotateX(${rx}deg) rotateY(${ry}deg)`;
