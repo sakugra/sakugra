@@ -486,7 +486,7 @@ export type RampSpec = Infer<typeof RampSpec>;
 
 export const LookSpec = obj({
   id: idStr,
-  style: lit('sakugra_pixel', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn'),
+  style: lit('sakugra_pixel', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple'),
   shading_mode: lit('baked', 'relit_flat'),
   outline_mode: lit('outside', 'inside', 'none'),
   /** Key light direction in camera space (x right, y up, z toward the viewer), pointing from surface to light. */

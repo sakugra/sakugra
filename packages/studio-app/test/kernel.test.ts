@@ -220,7 +220,7 @@ describe('Render Kernel: describe', () => {
     expect(d.presets.length).toBe(10);
     expect(d.preset_states).toEqual(['rest', ...GAMEPLAY_STATES]);
     expect(d.looks).toEqual(listLooks());
-    expect(d.looks.filter((l) => l.available).map((l) => l.id)).toEqual(['sakugra_pixel', 'sakugra_pixel_relit', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn']);
+    expect(d.looks.filter((l) => l.available).map((l) => l.id)).toEqual(['sakugra_pixel', 'sakugra_pixel_relit', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple']);
     expect(d.plate_scales).toEqual([12, 13, 14]);
     expect(d.adapters).toEqual(adapterStatus());
     expect(d.adapters.map((a) => a.id)).toEqual(['cast_presets', 'explain_texel', 'pixel_patch', 'plates', 'ring_gif', 'looks', 'sheet_stream', 'portrait', 'mocap_pipeline', 'key_overrides', 'mediapipe_vendor']);

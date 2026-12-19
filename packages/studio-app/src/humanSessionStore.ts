@@ -6,6 +6,7 @@
  * Includes an optional `music` slot reserved for future per-thread score/audio state.
  */
 import type { FilmDoc } from '@sakugra/contracts';
+import type { UnifiedMeshAssetData, UnifiedSceneDoc, UnifiedSceneInspection } from '@sakugra/pixel-renderer';
 import { createDirectorStateStore } from './server/directorStateApi.ts';
 
 export type DirectorStateStore = ReturnType<typeof createDirectorStateStore>;
@@ -32,6 +33,18 @@ export interface HumanSession {
   takeProofs: Partial<Record<'A' | 'B', CachedTakeProof>>;
   /** Reserved per-thread music/score state slot so future music verbs attach cleanly without refactoring. */
   music?: unknown;
+  /** Persistent v4 Unified 3D/2D Scene Graph for compositional LLM authoring. */
+  unifiedScene?: UnifiedSceneDoc;
+  /** Undo history stack for `sakugra_scene`. */
+  sceneHistory?: UnifiedSceneDoc[];
+  /** Named branched takes (e.g. A, B, C) for true spatial/lighting/style A/B exploration. */
+  sceneTakes?: Record<string, UnifiedSceneDoc>;
+  /** Persistent session mesh assets (compiled `sdfForge` props, imported `.obj`/`.glb` with UVs/textures). */
+  sceneAssets?: Map<string, UnifiedMeshAssetData>;
+  /** Active sandboxed `sakugra_eval` creative script for deterministic multi-frame rendering. */
+  evalScript?: { readonly code: string; readonly sha256: string; readonly seed: number; readonly hasBuildFrame: boolean };
+  /** Most recent spatial telemetry inspection result. */
+  lastInspection?: UnifiedSceneInspection;
 }
 
 export const DEFAULT_SESSION_ID = 'default';

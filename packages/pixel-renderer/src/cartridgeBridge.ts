@@ -15,6 +15,7 @@ import {
   evalStyleCartridgePixel,
   evalStyleCartridgePixelInto,
   measureVectorTextWidth,
+  pow,
   sha256Hex,
   type AudioModEvalState,
   type CartridgeSurfaceSample,
@@ -554,7 +555,7 @@ export function gradePlateForDetail(plate: Image, detail?: number): Image {
       continue;
     }
     const norm = clamp01((lum - 0.20) / 0.768);
-    const curved = clamp01(Math.pow(norm, gamma) + dz * 1.15 * norm);
+    const curved = clamp01(pow(norm, gamma) + dz * 1.15 * norm);
     if (curved >= norm) {
       const lift = clamp01((curved - norm) / Math.max(1e-6, 1 - norm));
       dst[i] = Math.round(r + (PR - r) * lift);

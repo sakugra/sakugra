@@ -19,6 +19,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodePng, renderSakugraDividersMarkRgba, sha256Hex } from '@sakugra/contracts';
 import { ALL_SHOWCASES } from '../showcases/index.ts';
+import {
+  renderChromeHeroPlate,
+  renderChromeSealRgba,
+  renderOgCardPlate,
+  renderProof3dScenePlate,
+  renderProofMidnightCutPlate,
+  renderProofRigAudioPlate,
+  renderProofVfxGraphPlate,
+} from './chromePlates.ts';
 import { encodeFastPngDetailed } from './fastPng.ts';
 import { renderF06CranePlate } from './f06Crane.ts';
 import type { PressedPlate } from './ink.ts';
@@ -124,30 +133,33 @@ export async function bakeSiteAssets(opts: { outDir?: string; bench?: boolean; w
   };
 
   try {
-    // Hero plates: composite on warm rag + three transparent ink-drum separations each.
+    // Y2K Liquid-Chrome Maximalism hero + versatility proof plates (all 100% deterministic, 0 AI pixels).
     const plates: (AssetRecord & { plate: string; drum: string })[] = [];
-    const pressPlate = async (code: string, slug: string, render: () => PressedPlate): Promise<number> => {
+    const writePlate = async (code: string, slug: string, w: number, h: number, render: () => Uint8Array): Promise<number> => {
       const t0 = performance.now();
-      const p = render();
+      const rgba = render();
       const renderMs = ms(t0);
-      for (const drum of ['composite', 'vermilion', 'cobalt', 'key'] as const) {
-        const rel = `plates/${slug}${drum === 'composite' ? '' : `-${drum}`}.png`;
-        plates.push({ plate: code, drum, ...(await write(rel, p.width, p.height, p[drum], drum === 'composite' ? renderMs : undefined)) });
-      }
+      plates.push({ plate: code, drum: 'composite', ...(await write(`plates/${slug}.png`, w, h, rgba, renderMs)) });
       return renderMs;
     };
-    const f06Ms = await pressPlate('F06', 'f06-crane', () => renderF06CranePlate(PLATE_W, PLATE_H));
-    const w08Ms = await pressPlate('W08', 'w08-sphere', () => renderW08SpherePlate(PLATE_W, PLATE_H));
+    const f06Ms = await writePlate('HERO', 'chrome-hero', 1080, 720, () => renderChromeHeroPlate(1080, 720));
+    const w08Ms = await writePlate('P3D', 'proof-3d-scene', 880, 550, () => renderProof3dScenePlate(880, 550));
+    await writePlate('PVFX', 'proof-vfx-graph', 880, 550, () => renderProofVfxGraphPlate(880, 550));
+    await writePlate('PCUT', 'proof-midnight-cut', 880, 550, () => renderProofMidnightCutPlate(880, 550));
+    await writePlate('PRIG', 'proof-rig-audio', 880, 550, () => renderProofRigAudioPlate(880, 550));
+    await writePlate('OG', 'og-card', 1200, 630, () => renderOgCardPlate(1200, 630));
 
-    // F03 Dividers stays the 1:1 brand mark: favicon / seal sizes only, never hero art.
+    // Brand emblem seals: new Liquid-Chrome seal + compact legacy favicon fallback.
     const brand: AssetRecord[] = [];
-    for (const s of [128, 64]) brand.push(await write(`brand/f03-seal-${s}.png`, s, s, renderSakugraDividersMarkRgba(s)));
+    for (const s of [128, 64]) brand.push(await write(`brand/chrome-seal-${s}.png`, s, s, renderChromeSealRgba(s)));
+    brand.push(await write('brand/f03-seal-64.png', 64, 64, renderSakugraDividersMarkRgba(64)));
 
-    // All 33 Style Cartridges, featured E21..E25 first (640x480), then A01..D20 and F26..F33 (480x360, 4:3).
-    const order = [...ALL_SHOWCASES.filter((s) => s.code.startsWith('E')), ...ALL_SHOWCASES.filter((s) => !s.code.startsWith('E'))];
+    // Compact curated optical/shader proof set (6 versatility demos at crisp 400x300 for fast mobile loads).
+    const CURATED_CODES = new Set(['F26', 'C11', 'D16', 'F29', 'C15', 'E25']);
+    const order = ALL_SHOWCASES.filter((s) => CURATED_CODES.has(s.code));
     const showcases: (AssetRecord & { code: string; id: string; title: string; group: string })[] = [];
     for (const s of order) {
-      const [w, h] = showcaseSize(s.code);
+      const [w, h] = [400, 300];
       const t0 = performance.now();
       const rgba = s.render(w, h);
       const rec = await write(`showcases/${s.code.toLowerCase()}-${s.id}.png`, w, h, rgba, ms(t0));

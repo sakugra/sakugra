@@ -1,7 +1,7 @@
 {
   "name": "sakugra",
   "private": false,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "engines": {
@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "gate": "node tools/sakugra-gate/src/cli.ts",
     "tracer": "node packages/studio-app/src/cli.ts export tracer --out out/tracer",
+    "doctor": "node packages/studio-app/src/cli.ts doctor",
     "site:build": "node packages/studio-app/src/cli.ts site-build",
     "mcp:plugin": "node packages/studio-app/src/cli.ts mcp-plugin"
   },

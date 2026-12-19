@@ -76,6 +76,12 @@ describe('Phase 3B: MCP tool visibility, Glass-Box Audio Passes, and Atelier HTM
       'sakugra_vfx',
       'sakugra_rig',
       'sakugra_blender',
+      'sakugra_catalog',
+      'sakugra_scene',
+      'sakugra_eval',
+      'sakugra_render',
+      'sakugra_inspect',
+      'sakugra_audio',
     ]);
     expect(appOnly.map((t) => t.name)).toEqual([...APP_ONLY_UI_TOOL_NAMES]);
     for (const name of MUSIC_TOOL_NAMES) {

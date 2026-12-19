@@ -10,6 +10,7 @@
  *    `inner_ear_tinnitus_zoom`, `curl_noise_particles`, `voronoi_shatter_overlay`, `volumetric_mist_beams`)
  *  - 4 procedural 2D anime cel FX card generators (`cel_smoke_ring`, `cel_lightning`, `cel_slash`, `floor_cracks`)
  */
+import { atan2, cos, exp, pow, sin } from '@sakugra/contracts';
 import type { AnimeCelCardKind, VfxOperatorId, VfxOpticalId, VfxStyleLookId } from './wgslShaders.ts';
 
 export type { AnimeCelCardKind, VfxOperatorId, VfxOpticalId, VfxStyleLookId } from './wgslShaders.ts';
@@ -95,8 +96,9 @@ const smoothstep = (e0: number, e1: number, x: number): number => {
 const luma = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 function hash21(x: number, y: number, seed: number): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return fract(n);
+  let h = (Math.imul((x | 0) ^ 0x9e3779b1, 374761393) + Math.imul((y | 0) ^ 0x85ebca77, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 function noise2d(x: number, y: number, seed: number): number {
@@ -213,7 +215,7 @@ function applyAovStylePass(
       let b = b0;
 
       if (look === 'cel_halftone') {
-        const lift = Math.pow(clamp01(lum), 0.8);
+        const lift = pow(clamp01(lum), 0.8);
         const ql = (Math.floor(lift * 5) + smoothstep(0.32, 0.68, fract(lift * 5))) / 5;
         const sc = ql / Math.max(lum, 0.015);
         r = r0 * sc;
@@ -228,7 +230,7 @@ function applyAovStylePass(
         r = r * (1 - dotMix) + 0.03 * dotMix;
         g = g * (1 - dotMix) + 0.03 * dotMix;
         b = b * (1 - dotMix) + 0.04 * dotMix;
-        const rim = Math.pow(clamp01(1 - Math.abs(nz)), 2.2) * mask * 0.36;
+        const rim = pow(clamp01(1 - Math.abs(nz)), 2.2) * mask * 0.36;
         r += rim * 0.96;
         g += rim * 0.78;
         b += rim * 0.52;
@@ -242,7 +244,7 @@ function applyAovStylePass(
         const pg = 0.9 * paper;
         const pb = 0.83 * paper;
         const cut = fract(x * 0.24 + y * 0.18 + nx * 4.8 - ny * 4.0 + tooth * 0.7);
-        const prussian = cut < 1 - Math.pow(clamp01(lum), 0.74) ? 0.86 : 0;
+        const prussian = cut < 1 - pow(clamp01(lum), 0.74) ? 0.86 : 0;
         const warm = clamp01((r0 - b0 * 0.85) * 1.8);
         const red = clamp01((r0 - Math.max(g0, b0) * 0.9) * 2.4);
         r = pr * (1 - prussian) + 0.11 * prussian;
@@ -314,7 +316,7 @@ function applyAovStylePass(
         b = (0.09 + 0.42 * b0) + glow * 0.92;
       } else {
         // engraving_b06: copperplate burin line modulation
-        const phase = y * 0.48 + Math.sin(x * 0.06 + nx * 2.5) * 1.4;
+        const phase = y * 0.48 + sin(x * 0.06 + nx * 2.5) * 1.4;
         const line = fract(phase);
         const ink = line < clamp01((1 - lum) * 0.92 + edge * 0.35) ? 0.92 : 0;
         const paper = 0.95 + 0.05 * tooth;
@@ -385,7 +387,7 @@ function applyOpticalPass(
         const [rs, gs, bs] = sampleClampedRgb(src, w, h, x + tearX, y);
         const dx = u - 0.5;
         const dy = (v - 0.5) * aspect;
-        const irBeam = Math.exp(-(dx * dx + dy * dy) * 3.1);
+        const irBeam = exp(-(dx * dx + dy * dy) * 3.1);
         const yL = clamp01(luma(rs, gs, bs) * (0.42 + 0.92 * irBeam) + grain * 0.12);
         r = yL * 0.22;
         g = yL * 0.95;
@@ -470,8 +472,8 @@ function applyOperatorPass(
       const bx = hash21(i, 1, seed) * w;
       const by = hash21(i, 2, seed) * h;
       const ang = noise2d(bx * 0.015, by * 0.015, seed + 5) * Math.PI * 2;
-      const px = ((bx + Math.cos(ang) * frame * 2.4) % w + w) % w;
-      const py = ((by + Math.sin(ang) * frame * 2.4 - frame * 0.8) % h + h) % h;
+      const px = ((bx + cos(ang) * frame * 2.4) % w + w) % w;
+      const py = ((by + sin(ang) * frame * 2.4 - frame * 0.8) % h + h) % h;
       particles.push({ x: px, y: py, r: 1.5 + hash21(i, 3, seed) * 2.6, warm: hash21(i, 4, seed) > 0.45 });
     }
   }
@@ -503,8 +505,8 @@ function applyOperatorPass(
         const dx = u - fx;
         const dy = v - fy;
         const rad = Math.hypot(dx, dy);
-        const ang = Math.atan2(dy, dx);
-        const rays = smoothstep(0.68, 0.96, Math.sin(ang * 44 + seed) * 0.5 + 0.5) * smoothstep(0.14, 0.48, rad);
+        const ang = atan2(dy, dx);
+        const rays = smoothstep(0.68, 0.96, sin(ang * 44 + seed) * 0.5 + 0.5) * smoothstep(0.14, 0.48, rad);
         const inv = luma(r0, g0, b0) > 0.42 ? 0.05 : 0.96;
         r = inv * (1 - rays * 0.72) + 0.86 * rays * 0.72;
         g = inv * (1 - rays * 0.72) + 0.21 * rays * 0.72;
@@ -525,7 +527,7 @@ function applyOperatorPass(
         g = g0 * 0.4 + c1[1] * 0.35 + c2[1] * 0.25;
         b = b0 * 0.4 + c1[2] * 0.35 + c2[2] * 0.25;
       } else if (node.op === 'volumetric_mist_beams') {
-        const beam = Math.pow(Math.max(0, Math.sin((u * 2.4 - v * 0.82) * 9.5 + seed) * 0.5 + 0.5), 4) * (1 - v * 0.62);
+        const beam = pow(Math.max(0, sin((u * 2.4 - v * 0.82) * 9.5 + seed) * 0.5 + 0.5), 4) * (1 - v * 0.62);
         const dBoost = aov.depth && aov.depth.length === w * h ? clamp01(aov.depth[y * w + x] / 12) : 0.7;
         const m = beam * (0.25 + 0.25 * dBoost);
         r = r0 + m * 0.96;
@@ -606,12 +608,12 @@ export function compositeAnimeCelFxCard(
   const cy = (opts.anchorY ?? 0.5) * h;
   const vx = opts.velocityX ?? 1;
   const vy = opts.velocityY ?? -0.25;
-  const angle = Math.atan2(vy, vx);
+  const angle = atan2(vy, vx);
   const rad = opts.radiusPx ?? Math.min(w, h) * 0.24;
   const amt = clamp01(opts.intensity ?? 0.9);
   const seed = opts.seed ?? 1337;
-  const ca = Math.cos(-angle);
-  const sa = Math.sin(-angle);
+  const ca = cos(-angle);
+  const sa = sin(-angle);
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -626,8 +628,8 @@ export function compositeAnimeCelFxCard(
       let cb = 234;
 
       if (opts.card === 'cel_smoke_ring') {
-        const ang = Math.atan2(dy, dx);
-        const puff = rad * (0.72 + 0.18 * Math.sin(ang * 7 + seed) + 0.08 * Math.cos(ang * 13 - seed));
+        const ang = atan2(dy, dx);
+        const puff = rad * (0.72 + 0.18 * sin(ang * 7 + seed) + 0.08 * cos(ang * 13 - seed));
         const band = Math.abs(dist - puff);
         if (band < rad * 0.2) fill = 0.85;
         if (Math.abs(band - rad * 0.2) < 2.2) ink = 0.95;
@@ -652,7 +654,7 @@ export function compositeAnimeCelFxCard(
         const lx = dx * ca - dy * sa;
         const ly = dx * sa + dy * ca;
         if (lx >= -rad && lx <= rad) {
-          const jag = Math.sin(lx * 0.18 + seed) * rad * 0.14 + Math.cos(lx * 0.43 - seed) * rad * 0.07;
+          const jag = sin(lx * 0.18 + seed) * rad * 0.14 + cos(lx * 0.43 - seed) * rad * 0.07;
           const d = Math.abs(ly - jag);
           if (d < 3.5) {
             fill = 0.98;
@@ -668,8 +670,8 @@ export function compositeAnimeCelFxCard(
         }
       } else {
         // floor_cracks: radiating jagged impact fracture lines
-        const ang = Math.atan2(dy, dx);
-        const spoke = Math.abs(Math.sin(ang * 5.5 + seed * 0.3 + dist * 0.03));
+        const ang = atan2(dy, dx);
+        const spoke = Math.abs(sin(ang * 5.5 + seed * 0.3 + dist * 0.03));
         if (dist < rad * 1.1 && spoke < 0.08 * (1 - dist / (rad * 1.25))) {
           ink = 0.95;
           cr = 20;

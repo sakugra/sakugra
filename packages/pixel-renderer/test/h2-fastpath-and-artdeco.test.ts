@@ -136,7 +136,7 @@ describe('H2 evalStyleCartridgePixelInto: byte-identical zero-allocation fast pa
         { ...c, paletteRamp: ['#102030', '304050', '7f7f7f', 'c0b0a0', 'ffeedd'], accentHex: '#00ff88', bgHex: '222222' },
       );
     }
-    variants.push({ ...STYLE_CARTRIDGE_BY_ID.maritime_1bit_stipple, kernel: 'obra_cluster_1bit' as never });
+    variants.push({ ...STYLE_CARTRIDGE_BY_ID.maritime_1bit_stipple, kernel: 'maritime_cluster_legacy' as never });
     for (const f of FIELDS) {
       for (const spec of variants) {
         const tuple = sha(perPixel(evalStyleCartridgePixel, spec, f, new Uint8Array(f.w * f.h * 4)));

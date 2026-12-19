@@ -114,8 +114,8 @@ describe('(a) All 33 Active Cartridges, 25 Dedicated GPU Kernels & F30 dark-ink-
       expect(kid).toBeLessThanOrEqual(MAX_GPU_KERNEL_ID);
       if (kid !== GPU_KERNEL_IDS.ramp_bayer_fallback) dedicatedKids.add(kid);
     }
-    // 25 distinct dedicated non-fallback WebGL2 GPU kernels across the 33 active cartridges
-    expect(dedicatedKids.size).toBe(25);
+    // All 33 active cartridges resolve 1-to-1 to 33 distinct dedicated non-fallback WebGL2 GPU kernels
+    expect(dedicatedKids.size).toBe(33);
     expect(resolveGpuKernelId('neoswiss_architectural_grid')).toBe(6);
     expect(resolveGpuKernelId('cad_cutaway')).toBe(17);
     expect(CARTRIDGE_ROSTER_ENTRIES.filter((e) => e.rosterTier !== 'tier_d_merged_retired')).toHaveLength(33);

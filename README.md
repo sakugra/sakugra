@@ -1,6 +1,6 @@
 # Sakugra Atelier
 
-Sakugra Atelier is a local, open-source, deterministic Zero-AI creative engine built for real-time in-chat MCP co-direction and Blender 5.3 Live Co-Work. One GNU GPLv3 codebase ships all 33 Style Cartridges, 7 Sonic Cartridges, GPU style/VFX passes, and SHA-256 Zero-AI provenance receipts.
+Sakugra Atelier is a local, open-source, deterministic Zero-AI creative engine built for real-time in-chat MCP co-direction, LLM-native 3D/2D scene authoring (`sakugra_scene`, `sakugra_eval`, `sakugra_inspect`, `sakugra_render`, `sakugra_audio`), and Blender 5.3 Live Co-Work. One GNU GPLv3 codebase ships all 33 Style Cartridges (full CPU + WebGL2 parity), 7 Sonic Cartridges, deterministic GPU/CPU VFX passes, SHA-256 Zero-AI provenance receipts, and C2PA Content Credentials.
 
 ## Option 1: One-Line MCP Server (Zero Clone)
 

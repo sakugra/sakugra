@@ -139,7 +139,7 @@ describe('P0-4 trademark-clean registry', () => {
   });
 
   it('audit flags a dirty registry entry', () => {
-    const dirty = { ...STYLE_CARTRIDGES[0], id: 'obra_dinn_stipple', title: 'Trinitron PlayStation', shortCode: 'X // PSX' };
+    const dirty = { ...STYLE_CARTRIDGES[0], id: 'sony_stipple', title: 'Trinitron PlayStation', shortCode: 'X // PSX' };
     expect(auditStyleCartridgeRegistryTokens([dirty]).length).toBeGreaterThanOrEqual(4);
   });
 });

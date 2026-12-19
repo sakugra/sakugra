@@ -32,7 +32,7 @@ afterAll(() => rmSync(SANDBOX, { recursive: true, force: true, maxRetries: 5, re
 describe('Prompt-First MCP surface', () => {
   it('initialize advertises prompts and the ~35-line directing constitution', async () => {
     const r = (await rpc('initialize', { protocolVersion: '2025-11-25' })).result;
-    expect(r.serverInfo).toEqual({ name: 'sakugra-atelier-mcp', version: '2.7.0' });
+    expect(r.serverInfo).toEqual({ name: 'sakugra-atelier-mcp', version: '4.0.0' });
     expect(r.capabilities.prompts).toEqual({ listChanged: false });
     expect(r.instructions).toBe(SAKUGRA_MCP_INSTRUCTIONS);
     const lines = SAKUGRA_MCP_INSTRUCTIONS.split('\n').length;

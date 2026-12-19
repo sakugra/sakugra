@@ -11,7 +11,7 @@ export const THIRD_PARTY_TRADEMARKS = [
   'Teenage Engineering', 'Studio Ghibli', 'Stripe Press', 'Pixar', 'Nintendo',
 ] as const;
 
-// `\b` treats `_` as a word char, so internal ids such as `ps1_affine_wobble` / `obra_dinn_stipple` do not trip.
+// `\b` treats `_` as a word char, so internal ids such as `ps1_affine_wobble` / `maritime_1bit_legacy` do not trip.
 const TRADEMARK_RES = THIRD_PARTY_TRADEMARKS.map((t) => ({ t, re: new RegExp(`\\b${t.replace(/[-\s]/g, '[-\\s]?')}\\b`, 'i') }));
 /** Sakugra's marks are unregistered: `™` only. Any `®` (raw, entity or escape) is a premature registration claim. */
 const REGISTERED_RE = /®|&reg;|&#174;|&#xae;|\\u00ae/i;

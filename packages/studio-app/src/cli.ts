@@ -33,6 +33,7 @@ const USAGE = `usage: cli.ts <command>
   mcp-plugin [--export-root <dir>]                start the Sakugra Co-Director + SEP-1865 MCP App stdio server
   agent <tool> ['<json>' | --args-file <path> | --stdin] [--export-root <dir>]
                                                   invoke a Sakugra MCP tool directly from CLI
+  doctor [--json] [--no-probe]                    inspect Node, vault, FFmpeg, Blender & SoundFont health
   site-build [--out <dir>] [--json]               validate & bundle the flagship sakugra.com live-drawn webpage
   init-workspace <dir> [--json]                   initialize a clean Sakugra workspace (exports/, ready/, .mcp.json, AGENTS.md)
   install-blender-addon [--blender-version <ver>] [--no-enable] [--json]
@@ -217,6 +218,11 @@ if (cmd === 'list') {
 } else if (cmd === 'mcp-plugin') {
   const { startSakugraPluginStdioServer } = await import('./mcpPluginServer.ts');
   startSakugraPluginStdioServer({ exportRoot: values['--export-root'] ? resolve(values['--export-root']) : undefined });
+} else if (cmd === 'doctor') {
+  const { formatPortableDoctor, runPortableDoctor } = await import('./cliCommandsDoctor.ts');
+  const rep = runPortableDoctor({ probe: !flags.has('--no-probe') });
+  console.log(flags.has('--json') ? JSON.stringify(rep, null, 2) : formatPortableDoctor(rep));
+  process.exit(rep.ok ? 0 : 1);
 } else if (cmd === 'site-build') {
   const { buildSakugraSite } = await import('../site/buildSite.ts');
   const outDir = values['--out'] ? resolve(values['--out']) : undefined;

@@ -16,6 +16,7 @@ import {
 import { CAST_IDS, renderBriefSubjectGbuffer, type CastId, type ImportedMesh } from '@sakugra/rig-core';
 import { cameraForShot, cartridgePasses, hashSdfMarchAudioInputs, renderSdfMarchStageLayer } from './alchemySdfStage.ts';
 import { celFrameIndex, renderCelOverlayFrame, type CelSequenceFrames } from './celOverlayLane.ts';
+import { applyFilmCompPostFx } from './compPostFx.ts';
 import { hashFilmShot, type FilmShotCache, type FilmShotCacheStats } from './filmMerkleCache.ts';
 import { renderFilmShotStyleCut, resolveFilmFrameState, type FilmFrameState } from './filmTimeline.ts';
 import { isFilmVaultSource, renderFilmVaultSource } from './filmVaultSources.ts';
@@ -521,6 +522,7 @@ function renderFrame(
 
   let rgba = composite.rgba;
   for (const editorial of film.lanes.edit?.editorial ?? []) renderEditorialPrimitive(rgba, width, height, editorial);
+  rgba = applyFilmCompPostFx(rgba, width, height, frame, film.lanes.comp?.postFx, opts.seed ?? 0);
   rgba = applyVisualSilenceEvents(rgba, width, height, frame, events, composite.layerBuffers, opts.audioEnvelopes);
   const blackout = events.some(({ kind }) => kind === 'blackout_vacuum' || kind === 'blackout_punch');
   if (!blackout) renderTimedCaptions(rgba, width, height, frame, state.captions);

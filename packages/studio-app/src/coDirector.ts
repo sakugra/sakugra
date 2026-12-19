@@ -386,7 +386,7 @@ export function buildHumanMocapCoachingPlan(
   const idea = String(opts.idea ?? '').trim();
   const plan = planCreativeIdea(idea);
   const mode: MocapMode = opts.mode === 'hand' || opts.mode === 'face' || opts.mode === 'full_body' ? opts.mode : plan.mocapMode;
-  // Legacy aliases (`obra_dinn_stipple`, `ps1_affine_wobble`) resolve to their canonical id.
+  // Legacy aliases (`maritime_1bit_legacy`, `ps1_affine_wobble`) resolve to their canonical id.
   const cartridgeId = (opts.cartridgeId && resolveStyleCartridge(opts.cartridgeId)?.id) || plan.cartridge.id;
   const camera = MODE_CAMERA[mode];
   const smoothing = { filter: '1-euro', minCutoff: 1.4, beta: 0.04, dCutoff: 1 } as const;

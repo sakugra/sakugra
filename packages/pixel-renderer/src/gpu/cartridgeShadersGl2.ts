@@ -46,9 +46,17 @@ export const GPU_KERNEL_IDS = {
   causal_datamosh: 23,
   quadtree_reticle: 24,
   webcore_cutout_collage: 25,
+  y2k_lcd_scan: 26,
+  phosphor_grain: 27,
+  punk_halftone: 28,
+  crt_aperture_grille: 29,
+  affine_rgb555_dither: 30,
+  liminal_jpeg_monolith: 31,
+  chalk_tooth_biolum: 32,
+  acidwave_mercury_grid: 33,
 } as const;
 
-export const MAX_GPU_KERNEL_ID = 25;
+export const MAX_GPU_KERNEL_ID = 33;
 
 export const ENV_MODE_IDS: Readonly<Record<CompanionEnvironmentMode, 0 | 1 | 2>> = {
   dry_rag: 0,
@@ -113,13 +121,13 @@ export function resolveGpuKernelId(cartridgeId: string): number {
   const spec = resolveGpuCartridgeSpec(cartridgeId);
   switch (spec.kernel) {
     case 'dore_flow_hatch': return GPU_KERNEL_IDS.dore_flow_hatch;
-    case 'maritime_cluster_1bit':
-    case 'chalk_tooth_biolum': return GPU_KERNEL_IDS.maritime_cluster_1bit;
+    case 'maritime_cluster_1bit': return GPU_KERNEL_IDS.maritime_cluster_1bit;
+    case 'chalk_tooth_biolum': return GPU_KERNEL_IDS.chalk_tooth_biolum;
     case 'linocut_chisel': return GPU_KERNEL_IDS.carved_linocut;
     case 'risograph_2drum': return GPU_KERNEL_IDS.risograph_2ink;
     case 'sobel_ascii_glyph': return GPU_KERNEL_IDS.sobel_ascii_glyph;
-    case 'comic_benday_dot':
-    case 'punk_halftone': return GPU_KERNEL_IDS.comic_halftone;
+    case 'comic_benday_dot': return GPU_KERNEL_IDS.comic_halftone;
+    case 'punk_halftone': return GPU_KERNEL_IDS.punk_halftone;
     case 'neoswiss_swell_rule': return GPU_KERNEL_IDS.neoswiss_architectural_grid;
     case 'art_deco_sunburst_gilt': return GPU_KERNEL_IDS.art_deco_sunburst_brass;
     case 'hologram_pointcloud': return GPU_KERNEL_IDS.hologram_pointcloud;
@@ -127,8 +135,8 @@ export function resolveGpuKernelId(cartridgeId: string): number {
     case 'sfumato_mist_portal': return GPU_KERNEL_IDS.sfumato_mist_portal;
     case 'chiaroscuro_bayer': return GPU_KERNEL_IDS.chiaroscuro_bayer;
     case 'dreamscape_arch_umbra': return GPU_KERNEL_IDS.dreamscape_arch_umbra;
-    case 'chrome_reflection':
-    case 'acidwave_mercury_grid': return GPU_KERNEL_IDS.chrome_reflection;
+    case 'chrome_reflection': return GPU_KERNEL_IDS.chrome_reflection;
+    case 'acidwave_mercury_grid': return GPU_KERNEL_IDS.acidwave_mercury_grid;
     case 'surreal_outline_flat': return GPU_KERNEL_IDS.surreal_outline_flat;
     case 'kdesign_bento_block': return GPU_KERNEL_IDS.kdesign_bento_block;
     case 'cad_blueprint_iso': return GPU_KERNEL_IDS.cad_blueprint_iso;
@@ -140,6 +148,11 @@ export function resolveGpuKernelId(cartridgeId: string): number {
     case 'causal_datamosh': return GPU_KERNEL_IDS.causal_datamosh;
     case 'quadtree_reticle': return GPU_KERNEL_IDS.quadtree_reticle;
     case 'webcore_cutout_collage': return GPU_KERNEL_IDS.webcore_cutout_collage;
+    case 'y2k_lcd_scan': return GPU_KERNEL_IDS.y2k_lcd_scan;
+    case 'phosphor_grain': return GPU_KERNEL_IDS.phosphor_grain;
+    case 'crt_aperture_grille': return GPU_KERNEL_IDS.crt_aperture_grille;
+    case 'affine_rgb555_dither': return GPU_KERNEL_IDS.affine_rgb555_dither;
+    case 'liminal_jpeg_monolith': return GPU_KERNEL_IDS.liminal_jpeg_monolith;
     default: return GPU_KERNEL_IDS.ramp_bayer_fallback;
   }
 }
@@ -1019,6 +1032,74 @@ vec3 evalCartridge(
     vec3 src = sampleRamp(clamp(cLuma * 0.90 + float(partId % 3) * 0.12, 0.0, 1.0));
     float steps = max(2.0, 5.0 - float(partId % 3));
     return floor(src * steps + 0.5) / steps;
+  }
+  if (kid == 26) { // A02 y2k_lcd_scan: solarized Y2K translucent LCD bezel + dual-tone scan grid
+    if (!inside) return mix(bg, accent, gridLine * 0.25 + (mod(ipx.y, 3.0) < 1.0 ? 0.06 : 0.0));
+    if (isAccent) return accent;
+    float solar = abs(cLuma * 2.0 - 1.0);
+    float scan = mod(ipx.y, 2.0) < 1.0 ? 1.08 : 0.84;
+    float sub = mod(ipx.x, 3.0) < 1.0 ? 1.04 : 0.96;
+    return clamp(sampleRamp(clamp(mix(cLuma, solar, 0.55) * scan * sub, 0.0, 1.0)) + accent * rim * 0.35, 0.0, 1.0);
+  }
+  if (kid == 27) { // A03 phosphor_grain: haunted phosphor photobash + heavy film grain + green-cyan decay bloom
+    float g = (hash01(floor(dpx * 0.75), 31.0) - 0.5) * 0.24;
+    if (!inside) return clamp(bg + vec3(g * 0.25) + accent * gridLine * 0.14, 0.0, 1.0);
+    if (isAccent) return accent;
+    float phos = clamp(cLuma * 0.95 + g + rim * 0.42, 0.0, 1.0);
+    return mix(sampleRamp(phos), accent, smoothstep(0.72, 0.98, phos) * 0.55);
+  }
+  if (kid == 28) { // A04 punk_halftone: torn vermilion xerox zine (coarse 45-deg photocopy dots + jagged ink edge)
+    if (!inside) return mix(bg, ink, hash01(floor(dpx * 0.5), 44.0) > 0.965 ? 0.35 : 0.0);
+    if (rim > 0.56 || edgeMag > 0.52) return ink;
+    if (isAccent) return accent;
+    float cell = max(4.0, 7.0 * cellScale);
+    vec2 r = vec2(dpx.x * 0.7071 - dpx.y * 0.7071, dpx.x * 0.7071 + dpx.y * 0.7071) / cell;
+    float d = length(fract(r) - 0.5) * 1.414;
+    float xerox = clamp(cLuma * 1.15 - 0.08 + (hash01(floor(r), 47.0) - 0.5) * 0.12, 0.0, 1.0);
+    return d < (1.0 - xerox) * 0.95 ? (xerox < 0.36 ? ink : accent) : bg;
+  }
+  if (kid == 29) { // C14 crt_aperture_grille: RGB phosphor triad sub-columns + dark scanlines + bloom
+    int col = int(mod(floor(ipx.x), 3.0));
+    vec3 triad = col == 0 ? vec3(1.18, 0.42, 0.42) : (col == 1 ? vec3(0.42, 1.18, 0.42) : vec3(0.42, 0.42, 1.18));
+    float scan = mod(floor(ipx.y), 3.0) < 1.0 ? 0.58 : 1.06;
+    if (!inside) return bg * scan * 0.92;
+    vec3 base = isAccent ? accent : sampleRamp(clamp(cLuma + rim * 0.25, 0.0, 1.0));
+    return clamp(base * triad * scan + base * 0.18, 0.0, 1.0);
+  }
+  if (kid == 30) { // D17 affine_rgb555_dither: 32-bit 4x4 ordered Bayer + 5-bit RGB555 color quantizer + crisp pixel snap
+    vec3 raw = inside ? (isAccent ? accent : sampleRamp(clamp(cLuma + (BAYER4[matIdx(ipx)] - 0.5) * 0.24, 0.0, 1.0))) : bg;
+    float d = (BAYER4[matIdx(ipx)] - 0.5) * (1.0 / 31.0);
+    return floor(clamp(raw + d, 0.0, 1.0) * 31.0 + 0.5) / 31.0;
+  }
+  if (kid == 31) { // E22 liminal_jpeg_monolith: 8x8 DCT block quantization + 2003 digicam flash falloff
+    vec2 blk = floor(dpx / 8.0) * 8.0;
+    float qLuma = clamp(floor((cLuma + (hash01(blk, 22.0) - 0.5) * 0.08) * 10.0) / 10.0, 0.0, 1.0);
+    float flash = exp(-length(vUv - 0.5) * 1.45);
+    if (!inside) return clamp(bg * (0.65 + 0.45 * flash) + (hash01(blk, 23.0) - 0.5) * 0.04, 0.0, 1.0);
+    if (isAccent) return accent;
+    return clamp(sampleRamp(clamp(qLuma * (0.72 + 0.52 * flash), 0.0, 1.0)), 0.0, 1.0);
+  }
+  if (kid == 32) { // E24 chalk_tooth_biolum: dark chalkboard tooth + bioluminescent cyan/emerald edge stipple
+    float tooth = hash01(floor(dpx * 0.5), 24.0);
+    if (!inside) return bg * (0.88 + tooth * 0.18);
+    if (isAccent) return accent;
+    float prob = clamp(pow(clamp(cLuma, 0.0, 1.0), 1.15) * 0.92 + rim * 0.55, 0.0, 1.0);
+    vec3 chalk = mix(sampleRamp(cLuma), accent, smoothstep(0.45, 0.9, rim));
+    return tooth < prob ? chalk : bg;
+  }
+  if (kid == 33) { // F26 acidwave_mercury_grid: liquid mercury environment reflection + perspective rave grid floor
+    if (!inside) {
+      float perspY = max(0.08, vUv.y - 0.35);
+      float gxL = abs(fract((vUv.x - 0.5) / perspY * 2.5) - 0.5);
+      float gyL = abs(fract(1.2 / perspY) - 0.5);
+      float rave = vUv.y > 0.42 && (gxL > 0.46 || gyL > 0.46) ? 0.55 : 0.0;
+      return mix(bg, accent, max(gridLine * 0.2, rave));
+    }
+    if (isAccent) return accent;
+    vec3 rDir = reflect(vec3(0.0, 0.0, -1.0), nShaded);
+    float wave = 0.5 + 0.5 * sin(rDir.x * 9.0 + objPos.y * 8.0 + sin(rDir.y * 7.0) * 1.4);
+    vec3 merc = sampleRamp(clamp(mix(cLuma, wave, 0.65) + rim * 0.35, 0.0, 1.0));
+    return mix(merc, accent, smoothstep(0.65, 0.95, rim) * 0.65);
   }
 
   if (!inside) return mix(bg, accent, gridLine * 0.45);

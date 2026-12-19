@@ -13,7 +13,7 @@ import {
   DORE_WOODCUT,
   KIND,
   LOOKS,
-  OBRA_DINN,
+  MARITIME_STIPPLE,
   PORTRAIT_CHIAROSCURO,
   RULE,
   STYLE_DEFAULTS,
@@ -48,16 +48,16 @@ const ball = (material = 'skin'): FrameScene => scene((b) => sphere(b, [0, Y(45)
 
 describe('LOOKS', () => {
   it('has all seven looks, each a valid LookSpec whose id is its key', () => {
-    expect(lookIds).toEqual(['sakugra_pixel', 'sakugra_pixel_relit', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn']);
+    expect(lookIds).toEqual(['sakugra_pixel', 'sakugra_pixel_relit', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple']);
     for (const id of lookIds) {
       assertValid(LookSpec, LOOKS[id], id);
       expect(LOOKS[id].id).toBe(id);
     }
     expect(LOOKS.sakugra_pixel).toBe(SAKUGRA_PIXEL);
     expect(LOOKS.dore_woodcut).toBe(DORE_WOODCUT);
-    expect(LOOKS.obra_dinn).toBe(OBRA_DINN);
+    expect(LOOKS.maritime_stipple).toBe(MARITIME_STIPPLE);
     expect(LOOKS.sakugra_pixel_relit.shading_mode).toBe('relit_flat');
-    expect(new Set(lookIds.map((id) => LOOKS[id].style))).toEqual(new Set(['sakugra_pixel', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn']));
+    expect(new Set(lookIds.map((id) => LOOKS[id].style))).toEqual(new Set(['sakugra_pixel', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple']));
     for (const style of Object.keys(STYLE_DEFAULTS)) expect(STYLE_DEFAULTS[style as keyof typeof STYLE_DEFAULTS].tone_cuts[0]).toBeLessThan(STYLE_DEFAULTS[style as keyof typeof STYLE_DEFAULTS].tone_cuts[1]);
     expect(styleParams(CARVED_WOODCUT, { style: { hatch_period: 5 } }).hatch_period).toBe(5);
     expect(styleParams(CARVED_WOODCUT).hatch_period).toBe(3);
@@ -339,7 +339,7 @@ describe('portrait_chiaroscuro shading (tone field, difference of Gaussians, Bay
   });
 });
 
-describe('dore_woodcut and obra_dinn styles', () => {
+describe('dore_woodcut and maritime_stipple styles', () => {
   it('dore_woodcut carves curved normal-flow grooves on round geometry and turns off grooves when hatch_period = 0', () => {
     const grooved = render(ball(), DORE_WOODCUT);
     const ungrooved = renderCellWith(ball(), cam, 0, DORE_WOODCUT, G, none, { style: { hatch_period: 0 } });
@@ -350,8 +350,8 @@ describe('dore_woodcut and obra_dinn styles', () => {
     expect(carved).toBeGreaterThan(40);
   });
 
-  it('obra_dinn quantises mesh tones to extreme dark/light steps per ramp with clustered woodblock stippling', () => {
-    const c = renderCellWith(ball(), cam, 0, OBRA_DINN, G, none, { style: { sobel_ink: 0 } });
+  it('maritime_stipple quantises mesh tones to extreme dark/light steps per ramp with clustered woodblock stippling', () => {
+    const c = renderCellWith(ball(), cam, 0, MARITIME_STIPPLE, G, none, { style: { sobel_ink: 0 } });
     const steps = new Set<number>();
     for (let k = 0; k < W * W; k++) {
       if (c.kind[k] === KIND.mesh && !(c.rule![k] & RULE.orphan_absorbed)) steps.add(c.shade[k]);

@@ -31,16 +31,24 @@ import {
   type BlenderOrchestratorEngine,
 } from '@sakugra/cinema-gpu/blender-orchestrator';
 import {
+  PI,
   createProvenanceReceipt,
   decodePng,
   encodePng,
   sha256Hex,
+  sin,
   verifyProvenanceReceipt,
 } from '@sakugra/contracts';
 import { getHumanSession, resolveSessionId } from '../humanSessionStore.ts';
 import { renderHumanProof } from '../humanProofRender.ts';
 import { makeError, type McpToolResult, type ToolCallContext } from '../mcpToolsSpec.ts';
 import { emitSessionEvent, registerSessionMedia } from './sessionRuntime.ts';
+import {
+  buildEnhancedLipSyncTimeline,
+  runBlenderExecRecipe,
+  runBlenderInspectScene,
+  runBlenderStylizeAovs,
+} from './v4BlenderAndRigExtras.ts';
 
 function makeOk(
   text: string,
@@ -97,6 +105,7 @@ export const CREATIVE_MCP_TOOLS = [
       properties: {
         action: { type: 'string', enum: ['lip_sync', 'c2_arc', 'clearance_check', 'rig_blueprint'] },
         phrase: { type: 'string', description: 'Spoken phrase or phoneme cues for lip_sync.' },
+        audioPath: { type: 'string', description: 'Optional workspace WAV path for true audio-envelope RMS/ZCR lip_sync.' },
         fps: { type: 'integer', minimum: 12, maximum: 120 },
         durationSec: { type: 'number', minimum: 0.2, maximum: 30 },
         waypoints: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: '3D or 2D control waypoints for c2_arc.' },
@@ -113,13 +122,22 @@ export const CREATIVE_MCP_TOOLS = [
   {
     name: 'sakugra_blender',
     description:
-      'Hardened Blender 5.3 RDNA 4 multi-shard orchestrator: probe sanitized Blender health, build safe Cycles HIP (use_hiprt=False, <= 32 shader audit) or EEVEE Next 5-pass AOV shard scripts, or dispatch parallel multi-shard renders streaming live frames into chat.',
+      'Hardened Blender 5.3 RDNA 4 live bridge & multi-shard orchestrator: probe health, inspect .blend scenes (objects/AABBs/<=32 shader budget), execute procedural bpy recipes, stylize Blender AOV PNGs through all 33 Style Cartridges with characterOnly masking, or run parallel multi-shard renders.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['probe', 'plan_shards', 'render_shards'] },
+        action: { type: 'string', enum: ['probe', 'plan_shards', 'render_shards', 'inspect_scene', 'exec_recipe', 'stylize_aovs'] },
         blendPath: { type: 'string' },
         scriptPath: { type: 'string' },
+        pythonCode: { type: 'string', description: 'Procedural Blender bpy script for action="exec_recipe".' },
+        renderFrame: { type: 'integer', minimum: 0, description: 'Optional frame number to render after exec_recipe.' },
+        beautyPath: { type: 'string', description: 'Blender beauty PNG path for action="stylize_aovs".' },
+        normalPath: { type: 'string', description: 'Optional Blender normal AOV PNG for action="stylize_aovs".' },
+        charMaskPath: { type: 'string', description: 'Optional character mask PNG for characterOnly stylize_aovs.' },
+        cartridgeId: { type: 'string', description: 'Optional Style Cartridge id/code (A01..F33) for action="stylize_aovs".' },
+        look: { type: 'string', enum: [...VFX_STYLE_LOOK_IDS], description: 'Fallback VFX look when cartridgeId is omitted.' },
+        characterOnly: { type: 'boolean' },
+        detail: { type: 'number', minimum: 0, maximum: 100 },
         outDir: { type: 'string' },
         engine: { type: 'string', enum: ['eevee_next', 'cycles_hip', 'cycles_cpu'] },
         startFrame: { type: 'integer', minimum: 0 },
@@ -160,7 +178,7 @@ export function buildWetLipSyncTimeline(phrase: string, fps = 24, durationSec = 
     const lookIdx = Math.min(totalFrames - 1, f + 2);
     const ch = chars[Math.floor((lookIdx / totalFrames) * chars.length) % chars.length];
     const t = f / fps;
-    const vibrato = 0.05 * Math.sin(2 * Math.PI * 6 * t);
+    const vibrato = 0.05 * sin(2 * PI * 6 * t);
     const isOpen = 'aehio'.includes(ch);
     const isRound = 'ouqw'.includes(ch);
     const isWide = 'eiy'.includes(ch);
@@ -359,7 +377,7 @@ export async function handleCreativeMcpTool(
       sourceLabel = safe;
     } else {
       const session = getHumanSession(sessionId);
-      const proof = await renderHumanProof(session, session.store.get().cartridgeId ?? 'riso_two_ink');
+      const proof = await renderHumanProof(session, session.store.get().cartridgeId ?? 'risograph_2ink');
       beautyImg = { width: proof.width, height: proof.height, rgba: proof.rgba };
     }
 
@@ -446,13 +464,18 @@ export async function handleCreativeMcpTool(
   if (name === 'sakugra_rig') {
     const action = String(args.action ?? '');
     if (action === 'lip_sync') {
-      const timeline = buildWetLipSyncTimeline(
-        typeof args.phrase === 'string' ? args.phrase : 'sakugra atelier',
-        typeof args.fps === 'number' ? args.fps : 24,
-        typeof args.durationSec === 'number' ? args.durationSec : 2.0,
-      );
+      const safeAudio = typeof args.audioPath === 'string' ? safeLocalFile(args.audioPath, ctx) ?? undefined : undefined;
+      if (typeof args.audioPath === 'string' && !safeAudio) {
+        return makeError(`Audio WAV not found or outside workspace: ${args.audioPath}`);
+      }
+      const timeline = buildEnhancedLipSyncTimeline({
+        phrase: typeof args.phrase === 'string' ? args.phrase : 'sakugra atelier',
+        audioPath: safeAudio,
+        fps: typeof args.fps === 'number' ? args.fps : 24,
+        durationSec: typeof args.durationSec === 'number' ? args.durationSec : 2.0,
+      });
       return makeOk(
-        `Generated 6-shape-key wet 3D lip-sync timeline (${timeline.totalFrames} frames @ ${timeline.fps} fps, 2-frame lookahead, 6 Hz vibrato).`,
+        `Generated 6-shape-key wet 3D lip-sync timeline (${timeline.source}, ${timeline.totalFrames} frames @ ${timeline.fps} fps, 2-frame lookahead, 6 Hz vibrato).`,
         { kind: 'rig_lip_sync', ok: true, sessionId, timeline, ai_generated_pixels: 0 },
       );
     }
@@ -539,6 +562,60 @@ export async function handleCreativeMcpTool(
           gpuStylesScript: gpuStyles,
           ai_generated_pixels: 0,
         },
+      );
+    }
+    if (action === 'inspect_scene') {
+      const safeBlend = typeof args.blendPath === 'string' ? safeLocalFile(args.blendPath, ctx) : null;
+      if (!safeBlend) return makeError('inspect_scene requires an existing workspace blendPath.');
+      const outDir = resolve(typeof args.outDir === 'string' ? args.outDir : join(ctx.exportRoot ?? join(process.cwd(), 'out'), `blender_inspect_${sessionId}`));
+      const res = runBlenderInspectScene(safeBlend, outDir);
+      if (!res.ok) return makeError(`Blender inspect_scene failed: ${res.error}`);
+      return makeOk(`Inspected Blender scene ${safeBlend} (0 AI pixels).`, { kind: 'blender_inspect', sessionId, ...res });
+    }
+    if (action === 'exec_recipe') {
+      const code = typeof args.pythonCode === 'string' ? args.pythonCode : '';
+      if (!code.trim()) return makeError('exec_recipe requires non-empty pythonCode.');
+      const outDir = resolve(typeof args.outDir === 'string' ? args.outDir : join(ctx.exportRoot ?? join(process.cwd(), 'out'), `blender_recipe_${sessionId}`));
+      const res = runBlenderExecRecipe({
+        pythonCode: code,
+        outDir,
+        engine,
+        renderFrame: typeof args.renderFrame === 'number' ? args.renderFrame : undefined,
+        width: typeof args.width === 'number' ? args.width : 640,
+        height: typeof args.height === 'number' ? args.height : 480,
+        sessionId,
+      });
+      if (!res.ok) return makeError(`Blender exec_recipe failed: ${res.error}`);
+      const { png, ...rest } = res;
+      return makeOk(
+        `Executed Blender procedural recipe${res.outPath ? ` and rendered ${res.outPath}` : ''} (0 AI pixels).`,
+        { kind: 'blender_exec_recipe', sessionId, ...rest },
+        png && png.byteLength <= 750 * 1024 ? [{ png, mimeType: 'image/png' }] : [],
+      );
+    }
+    if (action === 'stylize_aovs') {
+      const beauty = typeof args.beautyPath === 'string' ? safeLocalFile(args.beautyPath, ctx) : null;
+      if (!beauty) return makeError('stylize_aovs requires an existing workspace beautyPath.');
+      const normal = typeof args.normalPath === 'string' ? safeLocalFile(args.normalPath, ctx) ?? undefined : undefined;
+      const mask = typeof args.charMaskPath === 'string' ? safeLocalFile(args.charMaskPath, ctx) ?? undefined : undefined;
+      const outDir = resolve(typeof args.outDir === 'string' ? args.outDir : join(ctx.exportRoot ?? join(process.cwd(), 'out'), `blender_aov_${sessionId}`));
+      const res = runBlenderStylizeAovs({
+        beautyPath: beauty,
+        normalPath: normal,
+        charMaskPath: mask,
+        cartridgeId: typeof args.cartridgeId === 'string' ? args.cartridgeId : undefined,
+        look: typeof args.look === 'string' ? (args.look as VfxStyleLookId) : undefined,
+        characterOnly: args.characterOnly === true,
+        detail: typeof args.detail === 'number' ? args.detail : 60,
+        outDir,
+        sessionId,
+      });
+      if (!res.ok) return makeError(`Blender stylize_aovs failed: ${res.error}`);
+      const { png, ...rest } = res;
+      return makeOk(
+        `Stylized Blender AOVs with ${res.style} (characterOnly=${res.characterOnly}, sha256 ${res.png_sha256?.slice(0, 12)}, 0 AI pixels).`,
+        { kind: 'blender_stylize_aovs', sessionId, ...rest },
+        png && png.byteLength <= 750 * 1024 ? [{ png, mimeType: 'image/png' }] : [],
       );
     }
     const startFrame = typeof args.startFrame === 'number' ? Math.trunc(args.startFrame) : 1;

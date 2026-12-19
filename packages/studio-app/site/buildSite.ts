@@ -20,9 +20,9 @@ export const DEFAULT_SITE_OUT_DIR = resolve(SITE_SOURCE_DIR, '../out/site');
 export const SITE_ASSET_FILES = ['index.html', 'legal.html', 'download.html', 'styles.css', 'act2RigHost.js', 'scrollEngine.js', 'scrollGpu.js', 'support.js', 'mark.svg'] as const;
 export const SITE_OPTIONAL_ASSET_FILES = ['act2RigData.js'] as const;
 /** Every `./*.css` / `./*.js` reference in the HTML must carry `?v=<this>`: the CDN keeps CSS/JS for hours. */
-export const SITE_CACHE_VERSION = 21;
-/** Progressive WebGL2 live-ink overlay: optional, so it stays out of the first-view budget and under this raw-byte cap. */
-export const SITE_GPU_MAX_BYTES = 12_000;
+export const SITE_CACHE_VERSION = 22;
+/** Progressive WebGL2 live liquid-chrome + scroll warp engine: optional, under 16 KB raw. */
+export const SITE_GPU_MAX_BYTES = 16_000;
 const PATREON_LINK_RE = /^https:\/\/(?:www\.)?patreon\.com\/[A-Za-z0-9_/-]+$/;
 const DOWNLOAD_BASE_RE = /^(?:https:\/\/[A-Za-z0-9.-]+)?\/[A-Za-z0-9._~/-]*\/$/;
 
@@ -48,17 +48,14 @@ export function applySiteEnv(name: string, text: string, env: NodeJS.ProcessEnv 
 /** HTML + CSS + JS stay tight; baked rasters get their own allowance. */
 export const SITE_MAX_TEXT_BYTES = 250 * 1024;
 export const SITE_MAX_TOTAL_BYTES = 4 * 1024 * 1024;
-/** First viewport: index.html + styles.css + scrollEngine.js + the nav mark.svg + the three stacked F06 ink-drum layers and the seal (not the 1440x1080 composite). */
+/** First viewport: index.html + styles.css + scrollEngine.js + mark.svg + liquid-chrome hero + seal. */
 export const SITE_FIRST_VIEW_MAX_BYTES = 450 * 1024;
 export const SITE_FIRST_VIEW_FILES = [
   'index.html',
   'styles.css',
   'scrollEngine.js',
   'mark.svg',
-  'assets/plates/f06-crane-vermilion.png',
-  'assets/plates/f06-crane-cobalt.png',
-  'assets/plates/f06-crane-key.png',
-  'assets/brand/f03-seal-64.png',
+  'assets/brand/chrome-seal-64.png',
 ] as const;
 
 export interface BuiltSiteSummary {

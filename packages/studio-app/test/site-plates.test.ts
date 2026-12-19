@@ -81,7 +81,7 @@ describe('serveStaticSiteFile nested assets', () => {
     await new Promise<void>((done) => server.listen({ host: '127.0.0.1', port: 0 }, () => done()));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
-      const ok = await fetch(`${base}/assets/plates/w08-sphere.png`);
+      const ok = await fetch(`${base}/assets/plates/chrome-hero.png`);
       expect(ok.status).toBe(200);
       expect(ok.headers.get('content-type')).toBe('image/png');
       expect((await fetch(`${base}/assets/manifest.json`)).headers.get('content-type')).toMatch(/application\/json/);

@@ -16,7 +16,7 @@ import {
   HEAD_PRESET_DEFAULTS,
   KIND,
   LOOKS,
-  OBRA_DINN,
+  MARITIME_STIPPLE,
   PORTRAIT_CHIAROSCURO,
   RULE,
   TRANSPARENT,
@@ -666,7 +666,7 @@ describe('2.2.0 Hybrid 3D Portrait Forge: canonical 852-tri sculpt, busts, talk 
   it('renders every cast head preset cleanly on 180x216 Bayer-stippled busts and 224x112 8-frame talk strips', () => {
     const presets = Object.keys(HEAD_PRESET_DEFAULTS) as PortraitHeadPreset[];
     for (const preset of presets) {
-      const bust = renderPortraitBust(G, { preset, yaw_deg: 16, look: preset === 'smith' ? OBRA_DINN : DORE_WOODCUT });
+      const bust = renderPortraitBust(G, { preset, yaw_deg: 16, look: preset === 'smith' ? MARITIME_STIPPLE : DORE_WOODCUT });
       expect([bust.cell.w, bust.cell.h]).toEqual([180, 216]);
       expect(bust.report.border, preset).toBe(0);
       expect(orphanTexels(bust.cell), preset).toEqual([0, 0]);

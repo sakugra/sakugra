@@ -1,15 +1,25 @@
-/**
- * Deterministic `.obj` / `.glb` mesh importer into a flat `ImportedMesh`, with normalisation (align, span,
- * flat or welded smooth normals), a `FrameScene` bridge for the pixel renderer and a fixed-precision `.obj`
- * writer. Pure TypeScript (typed arrays, `DataView`, `TextDecoder`); IEEE-exact ops + detMath `sin` / `cos`.
- */
-import { FrameSceneBuilder, PART_CLASS, TRI_FLAG, cos, qMul, qRotate, sin, type FrameScene, type Quat, type Vec3 } from '@sakugra/contracts';
+/** Deterministic `.obj` / `.glb` importer with UV, RGB color & texture support (`meshImport.ts`). */
+import { type Vec3 } from '@sakugra/contracts';
+import { decodeGlbMaterialTexture, expandFlatMeshExtras, exportImportedMeshToObj, importedMeshToFrameScene, pushGlbVertexUvAndColor } from './meshExtras.ts';
+export { exportImportedMeshToObj, importedMeshToFrameScene };
+
+export interface ImportedBaseToneTexture {
+  readonly width: number;
+  readonly height: number;
+  readonly rgba: Uint8Array;
+}
 
 export interface ImportedMesh {
   /** Interleaved xyz in metres, length = vertexCount * 3. */
   readonly positions: Float32Array;
   /** Interleaved unit vertex normals xyz, length = vertexCount * 3. */
   readonly normals: Float32Array;
+  /** Optional interleaved texture UVs (u, v), length = vertexCount * 2. */
+  readonly uvs?: Float32Array;
+  /** Optional per-vertex RGB Base Tone colors (0..255), length = vertexCount * 3. */
+  readonly vertexColors?: Uint8Array;
+  /** Optional decoded Base Tone RGBA texture embedded in GLB or attached externally. */
+  readonly baseToneTexture?: ImportedBaseToneTexture;
   /** Triangle vertex indices (CCW front-facing), length = triangleCount * 3. */
   readonly indices: Uint32Array;
   /** Per-triangle semantic part id (1..255), length = triangleCount. */
@@ -44,6 +54,9 @@ export interface MeshImportOptions {
 export interface RawMeshInput {
   positions: Float32Array;
   normals?: Float32Array | null;
+  uvs?: Float32Array | null;
+  vertexColors?: Uint8Array | null;
+  baseToneTexture?: ImportedBaseToneTexture | null;
   indices: Uint32Array;
   partIds?: Uint8Array;
   tones?: Float32Array;
@@ -88,6 +101,10 @@ export function normalizeImportedMesh(raw: RawMeshInput, opts: MeshImportOptions
   });
 
   let pos: Float64Array, nrm: Float64Array, idx: Uint32Array;
+  let uvs: Float32Array | undefined;
+  let vertexColors: Uint8Array | undefined;
+  const rawUvs = raw.uvs && raw.uvs.length === nv * 2 ? raw.uvs : null;
+  const rawCols = raw.vertexColors && raw.vertexColors.length === nv * 3 ? raw.vertexColors : null;
   if (opts.shading === 'flat') {
     // Unshared corners, exact face normals.
     pos = new Float64Array(nt * 9);
@@ -98,16 +115,23 @@ export function normalizeImportedMesh(raw: RawMeshInput, opts: MeshImportOptions
       const n = faceNormal(pos, t * 9, t * 9 + 3, t * 9 + 6);
       for (let k = 0; k < 3; k++) putUnit(nrm, t * 9 + k * 3, n[0], n[1], n[2]);
     }
+    const ex = expandFlatMeshExtras(I, rawUvs, rawCols);
+    uvs = ex.uvs;
+    vertexColors = ex.vertexColors;
   } else {
     pos = X;
     idx = Uint32Array.from(I);
     const given = raw.normals && !opts.recomputeNormals ? unitNormals(raw.normals) : null;
     nrm = given ?? smoothNormals(X, I);
+    if (rawUvs) uvs = Float32Array.from(rawUvs);
+    if (rawCols) vertexColors = Uint8Array.from(rawCols);
   }
 
   const vc = pos.length / 3, positions = Float32Array.from(pos), normals = Float32Array.from(nrm), [mn, mx] = bbox(positions);
   return {
-    positions, normals, indices: idx, partIds: parts, tones, vertexCount: vc, triangleCount: nt,
+    positions, normals, ...(uvs ? { uvs } : {}), ...(vertexColors ? { vertexColors } : {}),
+    ...(raw.baseToneTexture ? { baseToneTexture: raw.baseToneTexture } : {}),
+    indices: idx, partIds: parts, tones, vertexCount: vc, triangleCount: nt,
     bounds: { min: mn, max: mx, center: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], span: Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) },
     format: fmt, name: opts.name ?? raw.name ?? fmt,
   };
@@ -175,10 +199,10 @@ function smoothNormals(X: Float64Array, I: Uint32Array): Float64Array {
  */
 export function parseObjMesh(source: string, opts: MeshImportOptions = {}): ImportedMesh {
   const maxT = opts.maxTriangles ?? MESH_IMPORT_MAX_TRIANGLES;
-  const vs: number[] = [], vns: number[] = [];
-  const corner = new Map<string, number>(), cv: number[] = [], cn: number[] = [];
+  const vs: number[] = [], vns: number[] = [], vts: number[] = [];
+  const corner = new Map<string, number>(), cv: number[] = [], cn: number[] = [], ct: number[] = [];
   const idx: number[] = [], parts: number[] = [], names = new Map<string, number>();
-  let part = 1, allNormals = true, objName = '', vtCount = 0;
+  let part = 1, allNormals = true, allUvs = true, objName = '';
   const lines = source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const bad = (ln: number, msg: string): Error => new Error(`parseObjMesh: line ${ln + 1}: ${msg}`);
   const resolve = (ln: number, tok: string, count: number, what: string): number => {
@@ -198,8 +222,12 @@ export function parseObjMesh(source: string, opts: MeshImportOptions = {}): Impo
       const xyz = [Number(tok[1]), Number(tok[2]), Number(tok[3])];
       if (!xyz.every(Number.isFinite)) throw bad(ln, `non-finite coordinate in '${line}'`);
       (op === 'v' ? vs : vns).push(xyz[0], xyz[1], xyz[2]);
-    } else if (op === 'vt') vtCount++;
-    else if (op === 'o' || op === 'g' || op === 'usemtl') {
+    } else if (op === 'vt') {
+      if (tok.length < 3) throw bad(ln, `'vt' needs 2 coordinates`);
+      const u = Number(tok[1]), v = Number(tok[2]);
+      if (!Number.isFinite(u) || !Number.isFinite(v)) throw bad(ln, `non-finite uv in '${line}'`);
+      vts.push(u, v);
+    } else if (op === 'o' || op === 'g' || op === 'usemtl') {
       const name = tok.slice(1).join(' '), key = `${op}:${name}`;
       if (op === 'o' && !objName) objName = name;
       if (!names.has(key)) names.set(key, (names.size % 15) + 1);
@@ -210,13 +238,15 @@ export function parseObjMesh(source: string, opts: MeshImportOptions = {}): Impo
       for (let k = 1; k < tok.length; k++) {
         const s = tok[k].split('/');
         const vi = resolve(ln, s[0], vs.length / 3, 'vertex');
-        if (s.length > 1 && s[1] !== '') resolve(ln, s[1], vtCount, 'texture');
+        const ti = s.length > 1 && s[1] !== '' ? resolve(ln, s[1], vts.length / 2, 'texture') : -1;
         const ni = s.length > 2 && s[2] !== '' ? resolve(ln, s[2], vns.length / 3, 'normal') : -1;
         if (ni < 0) allNormals = false;
-        const key = `${vi}/${ni}`;
+        if (ti < 0) allUvs = false;
+        const key = `${vi}/${ti}/${ni}`;
         if (!corner.has(key)) {
           corner.set(key, cv.push(vi) - 1);
           cn.push(ni);
+          ct.push(ti);
         }
         face.push(corner.get(key)!);
       }
@@ -230,14 +260,17 @@ export function parseObjMesh(source: string, opts: MeshImportOptions = {}): Impo
   if (!idx.length) throw new Error(`parseObjMesh: empty geometry (${vs.length / 3} vertices, no faces)`);
   const positions = Float32Array.from({ length: cv.length * 3 }, (_, i) => vs[cv[(i / 3) | 0] * 3 + (i % 3)]);
   const normals = allNormals ? Float32Array.from({ length: cv.length * 3 }, (_, i) => vns[cn[(i / 3) | 0] * 3 + (i % 3)]) : null;
-  return normalizeImportedMesh({ positions, normals, indices: Uint32Array.from(idx), partIds: Uint8Array.from(parts), format: 'obj', name: objName || 'obj' }, opts);
+  const uvs = allUvs && vts.length > 0 ? Float32Array.from({ length: cv.length * 2 }, (_, i) => vts[ct[(i / 2) | 0] * 2 + (i & 1)]) : null;
+  return normalizeImportedMesh({ positions, normals, uvs, indices: Uint32Array.from(idx), partIds: Uint8Array.from(parts), format: 'obj', name: objName || 'obj' }, opts);
 }
 
 interface GltfNode { matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; children?: number[]; mesh?: number; skin?: number }
 interface GltfDoc {
   scene?: number; scenes?: { nodes?: number[] }[]; nodes?: GltfNode[]; buffers?: { uri?: string }[];
   meshes?: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[] }[];
-  materials?: { pbrMetallicRoughness?: { baseColorFactor?: number[] } }[];
+  materials?: { pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number } } }[];
+  textures?: { source?: number }[];
+  images?: { bufferView?: number; mimeType?: string }[];
   accessors?: { bufferView?: number; byteOffset?: number; componentType: number; normalized?: boolean; count: number; type: string; sparse?: unknown }[];
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number }[];
 }
@@ -314,8 +347,9 @@ export function parseGlbMesh(bytes: Uint8Array, opts: MeshImportOptions = {}): I
     return { data, comps, count: a.count };
   };
 
-  const P: number[] = [], N: number[] = [], I: number[] = [], parts: number[] = [], tones: number[] = [];
-  let allNormals = true, name = '';
+  const P: number[] = [], N: number[] = [], UV: number[] = [], VC: number[] = [], I: number[] = [], parts: number[] = [], tones: number[] = [];
+  let allNormals = true, hasUvs = false, hasColors = false, name = '';
+  let baseToneTexture: ImportedBaseToneTexture | null = null;
   const maxT = opts.maxTriangles ?? MESH_IMPORT_MAX_TRIANGLES;
   const emitMesh = (mi: number, M: M4): void => {
     const mesh = meshes[mi];
@@ -331,17 +365,22 @@ export function parseGlbMesh(bytes: Uint8Array, opts: MeshImportOptions = {}): I
       if (at.POSITION === undefined) throw E(`mesh ${mi}: primitive without POSITION`);
       const pos = read(at.POSITION, ['VEC3'], [5126]), nv = pos.count, base = P.length / 3;
       const nrm = at.NORMAL !== undefined ? read(at.NORMAL, ['VEC3'], [5126]) : null;
+      const uv = at.TEXCOORD_0 !== undefined ? read(at.TEXCOORD_0, ['VEC2'], [5126, 5121, 5123]) : null;
       const col = at.COLOR_0 !== undefined ? read(at.COLOR_0, ['VEC3', 'VEC4'], [5126, 5121, 5123]) : null;
-      if ((nrm && nrm.count !== nv) || (col && col.count !== nv)) throw E(`mesh ${mi}: NORMAL / COLOR_0 count differs from POSITION (${nv})`);
+      if ((nrm && nrm.count !== nv) || (col && col.count !== nv) || (uv && uv.count !== nv)) throw E(`mesh ${mi}: attribute count differs from POSITION (${nv})`);
       if (!nrm) allNormals = false;
+      if (uv) hasUvs = true;
+      if (!baseToneTexture) baseToneTexture = decodeGlbMaterialTexture(j, bin, prim.material);
+      const bcf = prim.material !== undefined ? j.materials?.[prim.material]?.pbrMetallicRoughness?.baseColorFactor : undefined, bc = bcf ?? [1, 1, 1];
+      if (col || bcf) hasColors = true;
       for (let v = 0; v < nv; v++) {
         const x = pos.data[v * 3], y = pos.data[v * 3 + 1], z = pos.data[v * 3 + 2];
         P.push(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]);
         const p = nrm ? nrm.data[v * 3] : 0, q = nrm ? nrm.data[v * 3 + 1] : 0, r = nrm ? nrm.data[v * 3 + 2] : 0;
         N.push(sg * (C[0] * p + C[1] * q + C[2] * r), sg * (C[3] * p + C[4] * q + C[5] * r), sg * (C[6] * p + C[7] * q + C[8] * r));
       }
+      pushGlbVertexUvAndColor(UV, VC, nv, uv, col, bc);
       // Tone: luma of baseColorFactor x COLOR_0, gamma-2 encoded; default tone when neither exists.
-      const bcf = prim.material !== undefined ? j.materials?.[prim.material]?.pbrMetallicRoughness?.baseColorFactor : undefined, bc = bcf ?? [1, 1, 1];
       const luma = (v: number): number => {
         const ch = (i: number): number => bc[i] * (col ? col.data[v * col.comps + i] : 1);
         return Math.sqrt(Math.max(0, Math.min(1, 0.2126 * ch(0) + 0.7152 * ch(1) + 0.0722 * ch(2))));
@@ -378,48 +417,11 @@ export function parseGlbMesh(bytes: Uint8Array, opts: MeshImportOptions = {}): I
   }
   if (!I.length) throw E('empty geometry (no triangle primitives in the scene)');
   return normalizeImportedMesh({
-    positions: Float32Array.from(P), normals: allNormals ? Float32Array.from(N) : null, indices: Uint32Array.from(I),
+    positions: Float32Array.from(P), normals: allNormals ? Float32Array.from(N) : null,
+    uvs: hasUvs ? Float32Array.from(UV) : null,
+    vertexColors: hasColors ? Uint8Array.from(VC) : null,
+    baseToneTexture,
+    indices: Uint32Array.from(I),
     partIds: Uint8Array.from(parts), tones: Float32Array.from(tones), format: 'glb', name: name || 'glb',
   }, opts);
-}
-
-/** Rotate (roll about z, then pitch about x, then yaw about y), scale, offset; one tri per mesh triangle. */
-export function importedMeshToFrameScene(
-  mesh: ImportedMesh,
-  opts: { yawRad?: number; pitchRad?: number; rollRad?: number; scale?: number; offset?: Vec3; materialId?: number; doubleSided?: boolean } = {},
-): FrameScene {
-  const half = (ax: 0 | 1 | 2, a: number): Quat => {
-    const q: Quat = [0, 0, 0, cos(a / 2)];
-    q[ax] = sin(a / 2);
-    return q;
-  };
-  const q = qMul(half(1, opts.yawRad ?? 0), qMul(half(0, opts.pitchRad ?? 0), half(2, opts.rollRad ?? 0)));
-  const s = opts.scale ?? 1, off = opts.offset ?? [0, 0, 0], b = new FrameSceneBuilder(0, 0), n = new Float64Array(3);
-  for (let v = 0; v < mesh.vertexCount; v++) {
-    const p = qRotate(q, at3(mesh.positions, v)), r = qRotate(q, at3(mesh.normals, v));
-    putUnit(n, 0, r[0], r[1], r[2]);
-    b.vertex([p[0] * s + off[0], p[1] * s + off[1], p[2] * s + off[2]], n);
-  }
-  const flags = opts.doubleSided === false ? 0 : TRI_FLAG.double_sided, I = mesh.indices;
-  for (let t = 0; t < mesh.triangleCount; t++) {
-    b.triangle(I[t * 3], I[t * 3 + 1], I[t * 3 + 2], { partId: mesh.partIds[t], occlusionGroup: 0, materialId: opts.materialId ?? 0, layerPriority: 4, partClass: PART_CLASS.prop, flags });
-  }
-  return b.finish();
-}
-
-const at3 = (a: ArrayLike<number>, v: number): Vec3 => [a[v * 3], a[v * 3 + 1], a[v * 3 + 2]];
-const fx = (v: Vec3): string => v.map((x) => x.toFixed(5).replace(/^-(0\.0+)$/, '$1')).join(' ');
-
-/** Deterministic `.obj`: `v` / `vn` at 5 decimals, `g part_<id>` on part changes, `f i//i j//j k//k`. */
-export function exportImportedMeshToObj(mesh: ImportedMesh): string {
-  const out: string[] = [`# ${mesh.name}: ${mesh.vertexCount} vertices, ${mesh.triangleCount} triangles (deterministic mesh export)`, `o ${mesh.name}`];
-  for (let v = 0; v < mesh.vertexCount; v++) out.push(`v ${fx(at3(mesh.positions, v))}`);
-  for (let v = 0; v < mesh.vertexCount; v++) out.push(`vn ${fx(at3(mesh.normals, v))}`);
-  let part = -1;
-  for (let t = 0; t < mesh.triangleCount; t++) {
-    if (mesh.partIds[t] !== part) out.push(`g part_${(part = mesh.partIds[t])}`);
-    const a = mesh.indices[t * 3] + 1, b = mesh.indices[t * 3 + 1] + 1, c = mesh.indices[t * 3 + 2] + 1;
-    out.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
-  }
-  return out.join('\n') + '\n';
 }

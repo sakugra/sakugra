@@ -16,6 +16,7 @@ import { GODOT_SHADER_FILES } from './p3/index.ts';
 import { VAULT_CATALOG, type VaultAsset } from './vault.ts';
 
 export * from './pool.ts';
+export * from './packs.ts';
 
 export const VAULT_INDEX_PATH = 'vault/index.json';
 /** Rule Set II: keep the repo nimble (32 KB, under the repo-wide 35 KB file cap in AGENTS.md). */

@@ -52,6 +52,8 @@ import {
   handleImportMusicTake,
 } from './mcpMusicHumanHooks.ts';
 import { makeError, makeTextResult, studioMirrorTarget, type McpToolResult, type ToolCallContext } from './mcpToolsSpec.ts';
+import { exportUnifiedSessionPiece } from './mcp/v4ExportAndC2pa.ts';
+import { handleV4LlmTool } from './mcp/v4SceneTools.ts';
 import type { DirectorLiveState } from './server/directorStateApi.ts';
 import { confine } from './server/paths.ts';
 import { DEFAULT_EXPORT_ROOT } from './server/proc.ts';
@@ -167,15 +169,18 @@ async function create(args: Record<string, unknown>, deps: HumanVerbDeps): Promi
   save(session, { grit, cartridgeId: takes[0].cart.id, ...(sketch ? { sketchDoc: sketch, sketchUpdatedBy: 'llm' } : {}) });
   const proofs: Proof[] = [];
   const candidates: StageCandidate[] = [];
+  const baseZoom = session.zoom;
   for (const t of takes) {
+    session.zoom = t.id === 'B' ? Math.max(0.7, baseZoom * 0.86) : baseZoom;
     const p = await renderProof(session, t.cart.id);
     proofs.push(p);
     session.takeProofs[t.id] = { sha256: p.sha256, cartridgeId: t.cart.id, width: p.width, height: p.height, pngBase64: Buffer.from(p.png).toString('base64') };
     candidates.push({
       id: t.id, label: t.label, cartridgeId: t.cart.id, previewSha256: p.sha256,
-      summary: t.id === 'A' ? `${t.cart.title}, medium framing close to your words.` : `${t.cart.title}, a bolder style with a wider sense of scale.`,
+      summary: t.id === 'A' ? `${t.cart.title}, medium framing close to your words.` : `${t.cart.title}, wider 0.86x scale with bolder contrast.`,
     });
   }
+  session.zoom = baseZoom;
   let musicInfo: Record<string, unknown> | undefined;
   if (args.soundBrief !== undefined) {
     const sb = handleCreateSoundBrief(session, args.soundBrief, takes[0].cart.id);
@@ -374,6 +379,9 @@ async function approve(args: Record<string, unknown>, deps: HumanVerbDeps): Prom
   save(session, { workflowState: ws, ...(selected(ws) ? { cartridgeId: selected(ws)!.cartridgeId } : {}) });
   const film = editSessionFilm(session, { cartridgeId: selected(ws)?.cartridgeId, approved: ws.status === 'locked' });
   const burst = ws.status !== 'locked' && activeStageId(ws) === 'motion_micro_burst' ? planMotionMicroBurst(Math.round(240 / session.pace)) : null;
+  const burstStrip = burst && session.unifiedScene
+    ? await handleV4LlmTool('sakugra_render', { action: 'microburst', sessionId: session.id }, deps.ctx)
+    : null;
   const note = text(args.note).slice(0, 400);
   const summary = [
     `Approved ${STAGE_GATE_LABELS[(stage as typeof ws.stages[number] | undefined) ?? activeStageId(before)]} with Take ${ws.selectedCandidate}.`,
@@ -388,13 +396,15 @@ async function approve(args: Record<string, unknown>, deps: HumanVerbDeps): Prom
     synced = (await deps.studioJson('api/stage/approve', { ...(pick ? { pick } : {}), ...(stage ? { stage } : {}), workflow: before.workflow })) !== null;
   }
   const st = session.store.get();
+  const burstPng = burstStrip?.content.find((c): c is { type: 'image'; mimeType: string; data: string } => c.type === 'image');
   return reply(
     {
       kind: 'approve', ok: true, sessionId: session.id, filmSha256: hashFilm(film), idea: session.idea, workflowState: ws,
       grit: st.grit, detail: st.detail, environmentMode: st.environmentMode, cartridgeId: st.cartridgeId,
-      ...(burst ? { motionMicroBurst: burst } : {}), viewerSynced: synced, nextChoices: nextChoices(ws),
+      ...(burst ? { motionMicroBurst: burst, microburstRendered: Boolean(burstPng) } : {}), viewerSynced: synced, nextChoices: nextChoices(ws),
     },
     `${summary}\nNext: ${nextChoices(ws).join(' ')}`,
+    ...(burstPng ? [new Uint8Array(Buffer.from(burstPng.data, 'base64'))] : []),
   );
 }
 
@@ -438,11 +448,20 @@ async function exportPiece(args: Record<string, unknown>, deps: HumanVerbDeps): 
   if (format === 'music_video' || format === 'audio_stems' || format === 'midi') {
     return await handleExportMusic(session, format, args, deps.ctx);
   }
+  if (format === 'glb' || format === 'obj') {
+    const firstId = text(args.assetId) || [...(session.sceneAssets?.keys() ?? [])][0];
+    if (!firstId) return makeError('No session mesh asset to export. Import or compile an SDF/OBJ/GLB asset with sakugra_scene first.');
+    return await handleV4LlmTool('sakugra_scene', { action: 'export_asset', assetId: firstId, exportFormat: format, sessionId: session.id }, deps.ctx);
+  }
   const root = resolve(deps.ctx.exportRoot ?? DEFAULT_EXPORT_ROOT);
   if (format === 'mp4') {
     const active = session.filmDoc;
     const film = readRequestedFilm(args, active && active.lanes.shots.length > 1 ? active : undefined);
     if (film) return renderRequestedFilm(args, film, session.id, root, 'export');
+  }
+  if ((format === 'mp4' || format === 'png') && session.unifiedScene) {
+    const nm = (text(args.name) || `${session.unifiedScene.id}_${format}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^[_-]+/, '').slice(0, 64) || 'export';
+    return await exportUnifiedSessionPiece({ session, format, args, root, name: nm, receiptMode, profile });
   }
   await pullStudio(session, deps);
   const s = session.store.get();

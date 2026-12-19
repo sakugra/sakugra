@@ -7,7 +7,9 @@ import {
   type GlbAnimChannelSpec, type GlbAnimationClip, type GlbAutoRigMap, type GlbInterpMode,
   type GlbJointNode, type GlbTargetPath, type Quat, type Vec3,
 } from '@sakugra/contracts';
-import type { ImportedMesh } from './meshImport.ts';
+import { autoDetectHumanoidRigMap, decodeGlbMaterialTexture, pushGlbVertexUvAndColor } from './meshExtras.ts';
+export { autoDetectHumanoidRigMap };
+import type { ImportedBaseToneTexture, ImportedMesh } from './meshImport.ts';
 
 export { buildSyntheticSkinnedGlbWarrior } from './glbWarriorFixture.ts';
 
@@ -24,13 +26,16 @@ interface RawDoc {
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number }[];
   accessors?: { bufferView?: number; byteOffset?: number; componentType: number; normalized?: boolean; count: number; type: string; sparse?: unknown }[];
   meshes?: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[] }[];
-  materials?: { pbrMetallicRoughness?: { baseColorFactor?: number[] } }[];
+  materials?: { pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number } } }[];
+  textures?: { source?: number }[];
+  images?: { bufferView?: number; mimeType?: string }[];
   skins?: { name?: string; joints: number[]; inverseBindMatrices?: number; skeleton?: number }[];
   animations?: { name?: string; samplers: { input: number; output: number; interpolation?: string }[]; channels: { sampler: number; target: { node?: number; path: string } }[] }[];
 }
 
 export interface RiggedGlbMeshData {
   readonly name: string; readonly positions: Float32Array; readonly normals: Float32Array;
+  readonly uvs?: Float32Array; readonly vertexColors?: Uint8Array; readonly baseToneTexture?: ImportedBaseToneTexture;
   readonly indices: Uint32Array; readonly partIds: Uint8Array; readonly tones: Float32Array;
   readonly joints0: Uint16Array; readonly weights0: Float32Array;
   readonly vertexCount: number; readonly triangleCount: number; readonly meshNodeIndex: number; readonly skinIndex: number;
@@ -165,17 +170,24 @@ export function parseRiggedGlb(bytes: Uint8Array): ParsedRiggedGlb {
   const sIdx = mNode >= 0 && rNodes[mNode].skin !== undefined ? rNodes[mNode].skin! : skins.length ? 0 : -1;
   const rm = rMeshes[mIdx];
 
-  const pL: number[] = [], nL: number[] = [], iL: number[] = [], partL: number[] = [], toneL: number[] = [], jL: number[] = [], wL: number[] = [];
-  let missN = false;
+  const pL: number[] = [], nL: number[] = [], uvL: number[] = [], vcL: number[] = [], iL: number[] = [], partL: number[] = [], toneL: number[] = [], jL: number[] = [], wL: number[] = [];
+  let missN = false, hasUv = false, hasVc = false;
+  let baseToneTexture: ImportedBaseToneTexture | undefined;
   for (const prim of rm.primitives) {
     if (prim.mode !== undefined && prim.mode !== 4) continue;
     const at = prim.attributes; if (at.POSITION === undefined) throw fail('no POSITION');
     const pos = readAcc(at.POSITION, ['VEC3'], [5126]), nv = pos.count, base = pL.length / 3;
     const nrm = at.NORMAL !== undefined ? readAcc(at.NORMAL, ['VEC3'], [5126]) : null;
+    const uv = at.TEXCOORD_0 !== undefined ? readAcc(at.TEXCOORD_0, ['VEC2'], [5126, 5121, 5123]) : null;
     const col = at.COLOR_0 !== undefined ? readAcc(at.COLOR_0, ['VEC3', 'VEC4'], [5126, 5121, 5123]) : null;
     const jnt = at.JOINTS_0 !== undefined ? readAcc(at.JOINTS_0, ['VEC4'], [5121, 5123]) : null;
     const wgt = at.WEIGHTS_0 !== undefined ? readAcc(at.WEIGHTS_0, ['VEC4'], [5126, 5121, 5123]) : null;
     if (!nrm) missN = true;
+    if (uv) hasUv = true;
+    const bcf = prim.material !== undefined ? doc.materials?.[prim.material]?.pbrMetallicRoughness?.baseColorFactor : undefined, bc = bcf ?? [1, 1, 1];
+    if (col || bcf) hasVc = true;
+    if (!baseToneTexture) baseToneTexture = decodeGlbMaterialTexture(doc, bin, prim.material) ?? undefined;
+    pushGlbVertexUvAndColor(uvL, vcL, nv, uv, col, bc);
     for (let v = 0; v < nv; v++) {
       pL.push(pos.data[v * 3], pos.data[v * 3 + 1], pos.data[v * 3 + 2]);
       if (nrm) nL.push(nrm.data[v * 3], nrm.data[v * 3 + 1], nrm.data[v * 3 + 2]); else nL.push(0, 1, 0);
@@ -186,7 +198,6 @@ export function parseRiggedGlb(bytes: Uint8Array): ParsedRiggedGlb {
         wL.push(w0, w1, w2, w3);
       } else { jL.push(0, 0, 0, 0); wL.push(1, 0, 0, 0); }
     }
-    const bcf = prim.material !== undefined ? doc.materials?.[prim.material]?.pbrMetallicRoughness?.baseColorFactor : undefined, bc = bcf ?? [1, 1, 1];
     const luma = (v: number) => Math.sqrt(Math.max(0, Math.min(1, 0.2126 * bc[0] * (col ? col.data[v * col.comps] : 1) + 0.7152 * bc[1] * (col ? col.data[v * col.comps + 1] : 1) + 0.0722 * bc[2] * (col ? col.data[v * col.comps + 2] : 1))));
     const pid = prim.material !== undefined ? (prim.material % 200) + 1 : 1;
     const ix = prim.indices !== undefined ? readAcc(prim.indices, ['SCALAR'], [5121, 5123, 5125]).data : Float32Array.from({ length: nv - (nv % 3) }, (_, k) => k);
@@ -215,36 +226,18 @@ export function parseRiggedGlb(bytes: Uint8Array): ParsedRiggedGlb {
   });
 
   const mesh: RiggedGlbMeshData = {
-    name: rm.name ?? 'glb_mesh', positions, normals, indices, partIds: Uint8Array.from(partL), tones: Float32Array.from(toneL),
+    name: rm.name ?? 'glb_mesh', positions, normals,
+    ...(hasUv ? { uvs: Float32Array.from(uvL) } : {}),
+    ...(hasVc ? { vertexColors: Uint8Array.from(vcL) } : {}),
+    ...(baseToneTexture ? { baseToneTexture } : {}),
+    indices, partIds: Uint8Array.from(partL), tones: Float32Array.from(toneL),
     joints0: Uint16Array.from(jL), weights0: Float32Array.from(wL), vertexCount: positions.length / 3, triangleCount: indices.length / 3,
     meshNodeIndex: mNode >= 0 ? mNode : 0, skinIndex: sIdx,
   };
   return { name: rm.name ?? 'glb_rig', nodes, rootNodes, skins, clips, mesh, autoRig: autoDetectHumanoidRigMap(nodes) };
 }
 
-/** Match standard humanoid / `mixamorig:`-prefixed / Blender joint names with clean index fallbacks. */
-export function autoDetectHumanoidRigMap(nodes: GlbJointNode[]): GlbAutoRigMap {
-  if (!nodes.length) return { rightHand: -1, leftHand: -1, head: -1, neck: -1, spine: -1, leftFoot: -1, rightFoot: -1 };
-  const keyed = nodes.map((n) => ({
-    i: n.index, raw: n.name.toLowerCase(),
-    norm: n.name.toLowerCase().replace(/^(mixamorig[:_]?|bip01[_ ]?|armature\||def[-_]|org[-_])/, '').replace(/[^a-z0-9]/g, ''),
-  }));
-  const find = (ex: string[], fz: RegExp[], no?: RegExp) => {
-    for (const e of ex) { const h = keyed.find((k) => k.norm === e); if (h) return h.i; }
-    for (const r of fz) { const h = keyed.find((k) => r.test(k.raw) && (!no || !no.test(k.raw))); if (h) return h.i; }
-    return -1;
-  };
-  const fb = (i: number, alt: number) => (i >= 0 ? i : Math.min(nodes.length - 1, Math.max(0, alt)));
-  const spine = fb(find(['spine2', 'upperchest', 'chest', 'spine1', 'spine', 'torso', 'hips'], [/\bspine2|upper[_ ]?chest|chest|spine|torso|hips\b/]), 0);
-  const neck = fb(find(['neck'], [/\bneck\b/]), spine);
-  return {
-    rightHand: fb(find(['righthand', 'handr', 'rhand', 'wristr'], [/\b(right|r)[_.\- ]?(hand|wrist)|(hand|wrist)[_.\- ]?(r|right)\b/]), spine),
-    leftHand: fb(find(['lefthand', 'handl', 'lhand', 'wristl'], [/\b(left|l)[_.\- ]?(hand|wrist)|(hand|wrist)[_.\- ]?(l|left)\b/]), spine),
-    head: fb(find(['head', 'headtop'], [/\bhead\b/], /headband|headlight/), neck), neck, spine,
-    leftFoot: fb(find(['leftfoot', 'footl', 'lfoot', 'anklel'], [/\b(left|l)[_.\- ]?(foot|ankle)|(foot|ankle)[_.\- ]?(l|left)\b/]), 0),
-    rightFoot: fb(find(['rightfoot', 'footr', 'rfoot', 'ankler'], [/\b(right|r)[_.\- ]?(foot|ankle)|(foot|ankle)[_.\- ]?(r|right)\b/]), 0),
-  };
-}
+/** Match standard humanoid / `mixamorig:`-prefixed / Blender joint names with clean index fallbacks (delegated to meshExtras). */
 
 /** Sample a STEP / LINEAR / CUBICSPLINE animation channel at `timeSec`. */
 export function sampleChannelValue(ch: GlbAnimChannelSpec, timeSec: number, out: number[]): void {
@@ -330,7 +323,11 @@ export function evaluateSkinnedGlbPose(rigged: ParsedRiggedGlb, clipIndex = 0, t
   return {
     clipName: clip?.name ?? 'bind_pose', timeSec, nodeWorld, jointWorld,
     mesh: {
-      positions: outP, normals: outN, indices: m.indices, partIds: m.partIds, tones: m.tones,
+      positions: outP, normals: outN,
+      ...(m.uvs ? { uvs: m.uvs } : {}),
+      ...(m.vertexColors ? { vertexColors: m.vertexColors } : {}),
+      ...(m.baseToneTexture ? { baseToneTexture: m.baseToneTexture } : {}),
+      indices: m.indices, partIds: m.partIds, tones: m.tones,
       vertexCount: nv, triangleCount: m.triangleCount, format: 'glb', name: m.name,
       bounds: { min: mn, max: mx, center: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], span: Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) },
     },

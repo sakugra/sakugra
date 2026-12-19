@@ -72,22 +72,22 @@ export const DORE_WOODCUT: LookSpec = {
 };
 assertValid(LookSpec, DORE_WOODCUT, 'dore_woodcut');
 
-/** Obra Dinn 2-tone clustered halftone woodblock stippling with stark rim & Sobel ink. */
-export const OBRA_DINN: LookSpec = {
+/** Maritime 1-bit 2-tone clustered halftone woodblock stippling with stark rim & Sobel ink. */
+export const MARITIME_STIPPLE: LookSpec = {
   ...SAKUGRA_PIXEL,
-  id: 'obra_dinn',
-  style: 'obra_dinn',
+  id: 'maritime_stipple',
+  style: 'maritime_stipple',
   light_dir: [-0.7071067811865475, 0.408248290463863, 0.5773502691896257],
   ambient: 0.04,
   rim: 0.42,
   crease_tau_px: 1.1,
   cluster_filter: false,
 };
-assertValid(LookSpec, OBRA_DINN, 'obra_dinn');
+assertValid(LookSpec, MARITIME_STIPPLE, 'maritime_stipple');
 
 /** All registered looks, by id. */
 export const LOOKS: Record<
-  'sakugra_pixel' | 'sakugra_pixel_relit' | 'carved_woodcut' | 'cel_ink' | 'portrait_chiaroscuro' | 'dore_woodcut' | 'obra_dinn',
+  'sakugra_pixel' | 'sakugra_pixel_relit' | 'carved_woodcut' | 'cel_ink' | 'portrait_chiaroscuro' | 'dore_woodcut' | 'maritime_stipple',
   LookSpec
 > = {
   sakugra_pixel: SAKUGRA_PIXEL,
@@ -96,5 +96,5 @@ export const LOOKS: Record<
   cel_ink: CEL_INK,
   portrait_chiaroscuro: PORTRAIT_CHIAROSCURO,
   dore_woodcut: DORE_WOODCUT,
-  obra_dinn: OBRA_DINN,
+  maritime_stipple: MARITIME_STIPPLE,
 };

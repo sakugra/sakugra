@@ -10,6 +10,7 @@ import { GLB_SPRITE_TOOL } from '../glbSpriteMcp.ts';
 import { PREVIEW_SUBJECTS } from '../mcpPreviewSprites.ts';
 import { FILM_TOOLS } from './filmTools.ts';
 import { CREATIVE_MCP_TOOLS, handleCreativeMcpTool } from './creativeTools.ts';
+import { V4_LLM_MCP_TOOLS, handleV4LlmTool } from './v4SceneTools.ts';
 import { nativeHandlers } from './nativeHandlers.ts';
 import { finishArtifactTool } from './receiptMiddleware.ts';
 import { LIVE_WATCH_APP_TOOLS, emitSessionEvent, handleLiveWatchAppTool, ingestToolResultMedia } from './sessionRuntime.ts';
@@ -72,7 +73,7 @@ for (const tool of [
     ...tool,
     schema: inputSchema,
     tier: 'free_core',
-    surfaces: ['model', 'app'],
+    surfaces: ['model', 'app', 'power'],
     handler: (args, ctx) => runHumanVerb(tool.name, args, {
       ctx,
       dispatch: (name, nextArgs) => callSakugraPluginTool(name, nextArgs, ctx),
@@ -85,6 +86,13 @@ for (const tool of [
     tier: 'free_core',
     surfaces: ['model', 'app', 'power'],
     handler: (args, ctx) => handleCreativeMcpTool(tool.name, args, ctx),
+  })),
+  ...V4_LLM_MCP_TOOLS.map(({ inputSchema, ...tool }) => defineTool({
+    ...tool,
+    schema: inputSchema,
+    tier: 'free_core',
+    surfaces: ['model', 'app', 'power'],
+    handler: (args, ctx) => handleV4LlmTool(tool.name, args, ctx),
   })),
   ...LIVE_WATCH_APP_TOOLS.map(({ inputSchema, ...t }) => defineTool({
     ...t,

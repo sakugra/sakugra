@@ -38,3 +38,4 @@ export { fillRect, strokeLine, strokeRing, blendPixel, type RgbaSurface } from '
 export * from './surfaceOverrides.ts';
 export * from './hybridPassCompose.ts';
 export * from './spatial/index.ts';
+export * from './scene/index.ts';

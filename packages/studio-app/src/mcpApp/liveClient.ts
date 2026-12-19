@@ -8,6 +8,7 @@
  * `updateModelContext` sync so you can watch the LLM use Sakugra live inside every chat thread.
  */
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
+import { wirePadAndMusic } from './liveClientPadAndMusic.ts';
 
 interface CartInfo {
   id: string;
@@ -78,19 +79,18 @@ let wipePct = 50;
 let activeWorkflow = 'still_poster';
 let activeEnv = 'dry_rag';
 let activeCartId = carts[0]?.id ?? 'dore_engraving';
-let activePack = 'ALL';
+let activePack = 'all';
 let packsHydrated = false;
 let previewMode = 'showcase';
 let activeMode = 'hand';
 let activeFeel = '12';
 let activeFbCat = 'visual_polish';
 let activeStars = 0;
-let activeSoundCart = 'classic';
-let lastScoreRef: string | null = null;
-let lastRenderRef: string | null = null;
 let lastPlan: Record<string, unknown> | null = null;
 let lastReceiptJson = '';
 let lastTicket: { markdown?: string; issueUrl?: string } | null = null;
+
+const FREE_CORE_IDS = new Set(['dore_engraving', 'maritime_1bit_stipple', 'sobel_ascii']);
 
 const mediaCache = new Map<string, { mimeType: string; dataUrl: string; label: string; sha256: string; passName?: string }>();
 const passMap = new Map<string, MediaMeta>();
@@ -100,6 +100,11 @@ const PASS_LABELS: Record<string, string> = {
   take_a: 'Take A',
   take_b: 'Take B',
   final: 'Final',
+  scene_preview: 'Scene',
+  contact_sheet: 'Contact Sheet',
+  microburst: '12f Burst',
+  debug_overlay: 'Spatial Debug',
+  c2_arc_qa: 'C2 Arc QA',
   beauty: 'Beauty',
   base_tone: 'Base Tone',
   normal: 'Normal',
@@ -357,7 +362,7 @@ async function applySnapshot(snap: Record<string, unknown>, preferPass?: string)
     document.querySelectorAll('#lv-env [data-env]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.env === activeEnv)));
   }
 
-  const wf = snap.workflowState as { workflow?: string; stages?: string[]; activeIndex?: number; status?: string; candidates?: Array<{ id: string; cartridgeId: string; label?: string }> } | null;
+  const wf = snap.workflowState as { workflow?: string; stages?: string[]; activeStageIndex?: number; activeIndex?: number; lockedStages?: string[]; status?: string; candidates?: Array<{ id: string; cartridgeId: string; label?: string }> } | null;
   if (wf) {
     if (wf.workflow) {
       activeWorkflow = wf.workflow;
@@ -365,8 +370,10 @@ async function applySnapshot(snap: Record<string, unknown>, preferPass?: string)
     }
     const stagesEl = $('lv-stages');
     if (stagesEl && Array.isArray(wf.stages)) {
+      const curIdx = wf.activeStageIndex ?? wf.activeIndex ?? 0;
+      const locked = new Set(Array.isArray(wf.lockedStages) ? wf.lockedStages : []);
       stagesEl.innerHTML = wf.stages
-        .map((st, idx) => `<li class="${idx < (wf.activeIndex ?? 0) ? 'done' : idx === (wf.activeIndex ?? 0) ? 'cur' : ''}">${esc(st.replace(/_/g, ' '))}</li>`)
+        .map((st, idx) => `<li class="${locked.has(st) || idx < curIdx || wf.status === 'locked' ? 'done' : idx === curIdx ? 'cur' : ''}">${esc(st.replace(/_/g, ' '))}</li>`)
         .join('');
     }
     const approveBtn = $<HTMLButtonElement>('lv-approve');
@@ -431,8 +438,11 @@ async function watchLoop(): Promise<void> {
           setLiveBanner('working', `LLM WORKING · ${lastEv.tool}`, lastEv.progressPct ?? 35, lastEv.message);
           setStatus(lastEv.message);
         }
-      } else if (s.snapshot && typeof s.snapshot === 'object' && passMap.size === 0) {
-        await applySnapshot(s.snapshot as Record<string, unknown>);
+      } else if (s.snapshot && typeof s.snapshot === 'object') {
+        const snapObj = s.snapshot as Record<string, unknown>;
+        const cat = Array.isArray(snapObj.mediaCatalog) ? (snapObj.mediaCatalog as MediaMeta[]) : [];
+        const hasNewMedia = cat.some((m) => passMap.get(m.passName || 'final')?.mediaId !== m.mediaId);
+        if (passMap.size === 0 || hasNewMedia) await applySnapshot(snapObj);
       }
     } else {
       await new Promise((r) => setTimeout(r, 1500));
@@ -454,7 +464,12 @@ const thumbCache: Record<string, string> = {};
 function renderCartGrid(): void {
   const grid = $('cart-grid');
   if (!grid) return;
-  const list = activePack === 'ALL' ? carts : carts.filter((c) => c.group === activePack);
+  const packKey = activePack.toLowerCase();
+  const list = packKey === 'all'
+    ? carts
+    : packKey === 'free'
+      ? carts.filter((c) => c.tier === 'free_core' || FREE_CORE_IDS.has(c.id))
+      : carts.filter((c) => c.group.toLowerCase() === packKey);
   const cnt = $('pack-count');
   if (cnt) cnt.textContent = `${list.length} cartridges`;
   grid.innerHTML = list
@@ -464,6 +479,43 @@ function renderCartGrid(): void {
       return `<button type="button" class="card-c" data-cid="${esc(c.id)}" aria-pressed="${c.id === activeCartId}">${th ? `<img src="data:image/png;base64,${th}" alt="">` : `<div class="sw">${sw}</div>`}<b>${esc(c.shortCode.slice(0, 3))}</b><span>${esc(c.title)}</span></button>`;
     })
     .join('');
+}
+
+function renderReceiptFromStructured(s: Record<string, unknown>, fallbackCart = ''): void {
+  const pt = $('prov-text');
+  const ai = typeof s.ai_generated_pixels === 'number' ? s.ai_generated_pixels : 0;
+  if (pt && (typeof s.sha256 === 'string' || s.receipt)) {
+    pt.textContent = `${ai === 0 ? '0 AI Pixels' : 'AI pixels unverified'} · ${s.verified ? 'Verified SHA-256' : 'SHA-256 Receipt'}`;
+  }
+  if (s.receipt && typeof s.receipt === 'object') {
+    const rc = s.receipt as Record<string, unknown>;
+    lastReceiptJson = JSON.stringify(rc, null, 2);
+    const cp = $<HTMLButtonElement>('rc-copy');
+    if (cp) cp.disabled = false;
+    setRows('rc-rows', [
+      ['Cartridge', String(s.cartridgeId ?? fallbackCart)],
+      ['AI pixels', ai],
+      ['Verified', s.verified ? 'Yes' : 'Pending'],
+    ]);
+    const hr = $('rc-hash-rows');
+    if (hr) {
+      hr.replaceChildren();
+      const rows: [string, string][] = (
+        [
+          ['Image SHA-256', String(s.sha256 ?? '')],
+          ['Tree SHA-256', String(rc.tree_sha256 ?? '')],
+        ] as [string, string][]
+      ).filter(([, v]) => Boolean(v));
+      for (const [k, v] of rows) {
+        const dt = document.createElement('dt');
+        dt.textContent = k;
+        const dd = document.createElement('dd');
+        dd.className = 'mono';
+        dd.textContent = v;
+        hr.append(dt, dd);
+      }
+    }
+  }
 }
 
 async function previewCartridge(cartId: string): Promise<void> {
@@ -482,15 +534,7 @@ async function previewCartridge(cartId: string): Promise<void> {
   const imgBlock = (r.content as Array<{ type?: string; data?: string }>).find((b) => b.type === 'image' && b.data);
   const img = $<HTMLImageElement>('prev-img');
   if (img && imgBlock?.data) img.src = `data:image/png;base64,${imgBlock.data}`;
-  const s = r.structured;
-  const pt = $('prov-text');
-  if (pt && typeof s.sha256 === 'string') pt.textContent = `0 AI pixels · ${s.sha256.slice(0, 12)}`;
-  if (s.receipt) {
-    lastReceiptJson = JSON.stringify(s.receipt, null, 2);
-    const cp = $<HTMLButtonElement>('rc-copy');
-    if (cp) cp.disabled = false;
-    setRows('rc-rows', [['Cartridge', cartId], ['AI pixels', 0], ['SHA-256', String(s.sha256 ?? '').slice(0, 24)]]);
-  }
+  renderReceiptFromStructured(r.structured, cartId);
 }
 
 async function hydratePacksTab(): Promise<void> {
@@ -501,36 +545,6 @@ async function hydratePacksTab(): Promise<void> {
     renderCartGrid();
   }
   await previewCartridge(activeCartId);
-}
-
-// ---- Stylus Draw-Over Pad ----
-interface Stroke {
-  layer: string;
-  points: [number, number][];
-}
-const strokes: Stroke[] = [];
-let padMode = 'form';
-let padOpen = false;
-let drawing = false;
-let activeStroke: Stroke | null = null;
-
-function redrawPad(): void {
-  const ink = $<HTMLCanvasElement>('lv-ink');
-  if (!ink) return;
-  const ctx = ink.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, ink.width, ink.height);
-  for (const st of strokes) {
-    if (st.points.length < 2) continue;
-    ctx.beginPath();
-    ctx.lineWidth = st.layer === 'redline_fix' ? 3 : 2.5;
-    ctx.strokeStyle = st.layer === 'redline_fix' ? '#D6361F' : st.layer === 'crease' ? '#1E3F73' : '#F7F3EA';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.moveTo(st.points[0][0] * ink.width, st.points[0][1] * ink.height);
-    for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i][0] * ink.width, st.points[i][1] * ink.height);
-    ctx.stroke();
-  }
 }
 
 function wireDom(): void {
@@ -611,55 +625,13 @@ function wireDom(): void {
     wipeHandle.addEventListener('pointermove', (e) => { if (wipeHandle.hasPointerCapture(e.pointerId)) move(e.clientX); });
   }
 
-  $('lv-draw-btn')?.addEventListener('click', () => {
-    padOpen = !padOpen;
-    $('lv-draw-btn')?.setAttribute('aria-pressed', String(padOpen));
-    const layer = $('lv-pad-layer'); if (layer) layer.hidden = !padOpen;
-    const bar = $('lv-pad-bar'); if (bar) bar.hidden = !padOpen;
-    const ink = $<HTMLCanvasElement>('lv-ink');
-    if (ink && padOpen && stage) {
-      ink.width = Math.max(320, stage.clientWidth || 480);
-      ink.height = Math.max(240, stage.clientHeight || 360);
-      redrawPad();
-    }
-  });
-
-  document.querySelectorAll('#lv-pad-modes [data-pad-mode]').forEach((b) =>
-    b.addEventListener('click', () => {
-      padMode = (b as HTMLElement).dataset.padMode || 'form';
-      document.querySelectorAll('#lv-pad-modes [data-pad-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    }),
-  );
-
-  const inkCanvas = $<HTMLCanvasElement>('lv-ink');
-  if (inkCanvas) {
-    const pt = (e: PointerEvent): [number, number] => {
-      const r = inkCanvas.getBoundingClientRect();
-      return [Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))), Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)))];
-    };
-    inkCanvas.addEventListener('pointerdown', (e) => {
-      inkCanvas.setPointerCapture(e.pointerId);
-      drawing = true;
-      const layer = padMode === 'redline' ? 'redline_fix' : padMode === 'crease' ? 'crease' : 'silhouette';
-      activeStroke = { layer, points: [pt(e)] };
-      strokes.push(activeStroke);
-      redrawPad();
-    });
-    inkCanvas.addEventListener('pointermove', (e) => {
-      if (!drawing || !activeStroke) return;
-      activeStroke.points.push(pt(e));
-      redrawPad();
-    });
-    inkCanvas.addEventListener('pointerup', () => { drawing = false; activeStroke = null; });
-  }
-  $('lv-pad-undo')?.addEventListener('click', () => { strokes.pop(); redrawPad(); });
-  $('lv-pad-clear')?.addEventListener('click', () => { strokes.length = 0; redrawPad(); });
-  $('lv-pad-apply')?.addEventListener('click', async () => {
-    const mode = padMode === 'redline' ? 'redline_fix' : 'silhouette_3d';
-    const craftAssist = Number($<HTMLInputElement>('lv-assist')?.value ?? 60);
-    setLiveBanner('working', 'APPLYING SKETCH', 35, 'Lifting strokes into 3D normals...');
-    await callTool('sakugra_sketch', { sessionId: currentSessionId, mode, craftAssist, strokes: strokes.map((s) => ({ layer: s.layer, points: s.points })) });
-    await syncContextToModel(`user drew ${strokes.length} ${mode} stroke(s)`);
+  wirePadAndMusic({
+    $,
+    callTool,
+    setRows,
+    setLiveBanner,
+    syncContextToModel,
+    getSessionId: () => currentSessionId,
   });
 
   document.querySelectorAll('#lv-wf [data-wf]').forEach((b) =>
@@ -679,7 +651,17 @@ function wireDom(): void {
   );
 
   $('lv-grit')?.addEventListener('input', (e) => { const v = $('lv-grit-val'); if (v) v.textContent = (e.target as HTMLInputElement).value; });
+  $('lv-grit')?.addEventListener('change', async (e) => {
+    const grit = Number((e.target as HTMLInputElement).value ?? 50);
+    await callTool('sakugra_adjust', { sessionId: currentSessionId, instruction: `set grit to ${grit}`, grit });
+    await syncContextToModel(`grit=${grit}`);
+  });
   $('lv-detail')?.addEventListener('input', (e) => { const v = $('lv-detail-val'); if (v) v.textContent = (e.target as HTMLInputElement).value; });
+  $('lv-detail')?.addEventListener('change', async (e) => {
+    const detail = Number((e.target as HTMLInputElement).value ?? 50);
+    await callTool('sakugra_adjust', { sessionId: currentSessionId, instruction: `set detail to ${detail}`, detail });
+    await syncContextToModel(`detail=${detail}`);
+  });
   $('lv-assist')?.addEventListener('input', (e) => { const v = $('lv-assist-val'); if (v) v.textContent = (e.target as HTMLInputElement).value; });
 
   $('lv-create-go')?.addEventListener('click', async () => {
@@ -773,7 +755,10 @@ function wireDom(): void {
     if (r.ok) {
       lastPlan = r.structured;
       const share = $<HTMLButtonElement>('plan-share'); if (share) share.disabled = false;
-      setRows('plan-rows', [['Cartridge', String(r.structured.cartridgeId ?? '')], ['Camera', String((r.structured.camera as { mode?: string } | undefined)?.mode ?? '')]]);
+      const plan = (r.structured.plan as { cartridge?: { id?: string; title?: string }; camera?: { mode?: string } } | undefined);
+      const cartLabel = plan?.cartridge?.title ?? plan?.cartridge?.id ?? String(r.structured.cartridgeId ?? '');
+      const camLabel = plan?.camera?.mode ?? String((r.structured.camera as { mode?: string } | undefined)?.mode ?? '');
+      setRows('plan-rows', [['Cartridge', cartLabel], ['Camera', camLabel]]);
     }
   });
   $('plan-share')?.addEventListener('click', async () => {
@@ -783,54 +768,20 @@ function wireDom(): void {
     const lines = ($<HTMLTextAreaElement>('pull-needs')?.value || '').split('\n').map((l) => l.trim()).filter(Boolean);
     const specs = lines.map((l) => (l.startsWith('*') ? { need: l.slice(1).trim(), bespoke: true } : { need: l }));
     const r = await callTool('sakugra_asset_pull_sheet', { specs });
-    const v = $('sound-verdict'); if (v) v.textContent = r.ok ? `Pull sheet: ${r.structured.ok ? 'PASS' : 'BLOCKED'} (${String(r.structured.stagingPct ?? 0)}% vault)` : 'Pull sheet failed';
+    const sheet = (r.structured.sheet as { ok?: boolean; stagingPct?: number } | undefined);
+    const pass = sheet?.ok ?? Boolean(r.structured.ok);
+    const pct = sheet?.stagingPct ?? r.structured.stagingPct ?? 0;
+    const v = $('sound-verdict'); if (v) v.textContent = r.ok ? `Pull sheet: ${pass ? 'PASS' : 'BLOCKED'} (${String(pct)}% vault)` : 'Pull sheet failed';
   });
   $('vault-go')?.addEventListener('click', async () => {
     const r = await callTool('sakugra_verify_vault', {});
-    const v = $('sound-verdict'); if (v) v.textContent = r.ok ? `Vault integrity: ${r.structured.ok ? 'PASS' : 'FAIL'} (${String(r.structured.count ?? 0)} assets)` : 'Vault check failed';
+    const count = r.structured.checked ?? r.structured.count ?? 0;
+    const v = $('sound-verdict'); if (v) v.textContent = r.ok ? `Vault integrity: ${r.structured.ok ? 'PASS' : 'FAIL'} (${String(count)} assets)` : 'Vault check failed';
   });
   $('sight-go')?.addEventListener('click', async () => {
     const r = await callTool('sakugra_motion_audio_plate', {});
     const v = $('sound-verdict'); if (v) v.textContent = r.ok ? `Gate 9 Sight Plate: ${r.structured.pass ? 'PASS' : 'CHECK PLATE'}` : 'Gate 9 failed';
   });
-  $('mu-carts')?.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-scart]');
-    if (!b?.dataset.scart) return;
-    activeSoundCart = b.dataset.scart;
-    document.querySelectorAll('#mu-carts [data-scart]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  });
-  $('mu-compose')?.addEventListener('click', async () => {
-    const arc = $<HTMLInputElement>('mu-arc')?.value.trim() || 'ink dries, breath held, bell breaks';
-    const isTune = ['classic', 'somber', 'aggressive'].includes(activeSoundCart);
-    const r = await callTool('sakugra_compose_score', {
-      arc, durationFrames: 1200, seed: 2718, sessionId: currentSessionId,
-      ...(isTune ? { mood: activeSoundCart } : { sonicCartridge: activeSoundCart, snapToPicture: true }),
-    });
-    if (r.ok && typeof r.structured.scoreRef === 'string') {
-      lastScoreRef = r.structured.scoreRef;
-      const rb = $<HTMLButtonElement>('mu-render'); if (rb) rb.disabled = false;
-      setRows('mu-score-rows', [['Score', lastScoreRef], ['SHA-256', String(r.structured.scoreSha256 ?? '').slice(0, 16)]]);
-    }
-  });
-  $('mu-render')?.addEventListener('click', async () => {
-    if (!lastScoreRef) return;
-    const r = await callTool('sakugra_render_audio', { scoreRef: lastScoreRef, sessionId: currentSessionId });
-    if (r.ok) {
-      lastRenderRef = String(r.structured.renderRef ?? '');
-      const eb = $<HTMLButtonElement>('mu-explain-go'); if (eb) eb.disabled = false;
-      const b64 = r.structured.previewAudioBase64;
-      const au = $<HTMLAudioElement>('mu-audio');
-      if (au && typeof b64 === 'string' && b64) { au.src = `data:audio/wav;base64,${b64}`; au.hidden = false; }
-      const mv = $('mu-verdict'); if (mv) mv.textContent = `Gate 9: ${r.structured.gatePass ? 'PASS' : 'CHECK'} · ${String(r.structured.lufs ?? '')} LUFS`;
-    }
-  });
-  $('mu-explain-go')?.addEventListener('click', async () => {
-    if (!lastRenderRef) return;
-    const frame = Number($<HTMLInputElement>('mu-frame')?.value ?? 0);
-    const r = await callTool('sakugra_explain_sample', { renderRef: lastRenderRef, frame, sessionId: currentSessionId });
-    if (r.ok) setRows('mu-explain-rows', [['Bar / Beat', `${String(r.structured.bar ?? '')} / ${String(r.structured.beat ?? '')}`], ['Section', String(r.structured.section ?? '')]]);
-  });
-  $('mu-frame')?.addEventListener('input', (e) => { const v = $('mu-frame-val'); if (v) v.textContent = (e.target as HTMLInputElement).value; });
 
   document.querySelectorAll('#tab-feedback [data-star]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -920,6 +871,17 @@ function registerHostHandlers(): void {
 
 async function boot(): Promise<void> {
   wireDom();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('message', (ev) => {
+      const m = ev.data as { method?: string; params?: { structuredContent?: Record<string, unknown>; content?: Array<{ type?: string; data?: string }> } } | null;
+      if (m?.method === 'ui/notifications/tool-result' && m.params?.structuredContent) {
+        renderReceiptFromStructured(m.params.structuredContent);
+        const imgBlock = m.params.content?.find((b) => b.type === 'image' && b.data);
+        const img = $<HTMLImageElement>('prev-img');
+        if (img && imgBlock?.data) img.src = `data:image/png;base64,${imgBlock.data}`;
+      }
+    });
+  }
   if (typeof window === 'undefined' || window.parent === window) {
     setStatus('Standalone preview ready');
     setLiveBanner('idle', 'PREVIEW READY');

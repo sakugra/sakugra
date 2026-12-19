@@ -3,6 +3,10 @@
  * MIT open-core safe: pure TS, no generative pixels.
  */
 import {
+  PI,
+  atan2,
+  exp,
+  pow,
   sha256Hex,
   type RedlineHint,
   type RedlineHintReport,
@@ -33,9 +37,9 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /* ---------------------------------------------------------------- stabilization */
 
 function oneEuro(pts: readonly SketchPoint[], k: number): SketchPoint[] {
-  const minCutoff = 30 * Math.pow(0.8 / 30, k);
+  const minCutoff = 30 * pow(0.8 / 30, k);
   const beta = lerp(20, 2, k);
-  const alpha = (cutoff: number, dt: number): number => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+  const alpha = (cutoff: number, dt: number): number => 1 / (1 + 1 / (2 * PI * cutoff * dt));
   let x = pts[0].x, y = pts[0].y, vx = 0, vy = 0;
   return pts.map((p, i) => {
     if (i > 0) {
@@ -257,7 +261,7 @@ export function liftSketchToGbuffer(
   const occlusion = new Float64Array(size);
   for (let i = 0; i < size; i++) {
     if (!subjectMask[i]) continue;
-    const dome = Math.sqrt(Math.max(0, 1 - Math.pow(1 - dist[i] / dMax, domeExponent)));
+    const dome = Math.sqrt(Math.max(0, 1 - pow(1 - dist[i] / dMax, domeExponent)));
     height[i] = depthScale * dome * dMax;
     occlusion[i] = (1 - dome) * 0.35;
   }
@@ -271,7 +275,7 @@ export function liftSketchToGbuffer(
     // Max (not sum) within one stroke, so overlapping segments do not pile up.
     forEachNearStroke(s, w, h, sigma * 3, (i, d, pressure) => {
       if (!subjectMask[i]) return;
-      const g = pressure * Math.exp(-(d * d) / (2 * sigma * sigma));
+      const g = pressure * exp(-(d * d) / (2 * sigma * sigma));
       if (g > stamp[i]) {
         if (stamp[i] === 0) touched.push(i);
         stamp[i] = g;
@@ -359,7 +363,7 @@ export function compileRedlineHints(doc: SketchDocument): RedlineHintReport {
         centroid,
         areaFrac: (bbox.maxX - bbox.minX) * (bbox.maxY - bbox.minY),
         // Screen convention: 0 = right, 90 = down, in [0, 360).
-        directionDeg: ((Math.atan2(last.y - first.y, last.x - first.x) * 180) / Math.PI + 360) % 360,
+        directionDeg: ((atan2(last.y - first.y, last.x - first.x) * 180) / PI + 360) % 360,
         closedLoop,
         regionLabel: regionLabel(centroid.x, centroid.y),
         ...(s.note ? { note: s.note } : {}),

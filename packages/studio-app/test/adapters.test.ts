@@ -112,7 +112,7 @@ describe('cast presets (rig-core)', () => {
 
 describe('looks (pixel-renderer LOOKS)', () => {
   it('offers all seven looks, each the renderer object itself', () => {
-    expect(LOOK_IDS).toEqual(['sakugra_pixel', 'sakugra_pixel_relit', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn']);
+    expect(LOOK_IDS).toEqual(['sakugra_pixel', 'sakugra_pixel_relit', 'carved_woodcut', 'cel_ink', 'portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple']);
     expect(listLooks().map((l) => l.id)).toEqual(LOOK_IDS);
     expect(listLooks().every((l) => l.available)).toBe(true);
     for (const id of LOOK_IDS) expect(getLook(id)).toBe(LOOKS[id as keyof typeof LOOKS]);
@@ -357,7 +357,7 @@ describe('Portrait Forge (pixel-renderer renderPortrait)', () => {
     const wood = portraitOf({ look: 'carved_woodcut' });
     expect(wood.portrait.report.geometry_hash).toBe(p.portrait.report.geometry_hash);
     expect(sha256Hex(wood.rgba)).not.toBe(sha256Hex(p.rgba));
-    expect(PORTRAIT_LOOKS).toEqual(['portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn', 'carved_woodcut']);
+    expect(PORTRAIT_LOOKS).toEqual(['portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple', 'carved_woodcut']);
     expect(sha256Hex(portraitOf({ yaw_deg: 20 }).rgba)).not.toBe(sha256Hex(p.rgba));
 
     // 2.2.0 sculpted bust + 8-frame talk strip pack

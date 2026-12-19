@@ -47,7 +47,7 @@ export const STYLE_DEFAULTS: Record<LookSpec['style'], StyleParams> = {
   cel_ink: { tone_cuts: [0.5, 0.97], hatch_period: 0, hatch_min_run: 0, rim_cut: 0.2, flat_from_top: 1, dog_gain_q8: 0, contrast_q8: 256, dither_q8: 0, sobel_ink: 0 },
   portrait_chiaroscuro: { tone_cuts: [0.4, 0.75], hatch_period: 0, hatch_min_run: 0, rim_cut: 0.2, flat_from_top: 1, dog_gain_q8: 166, contrast_q8: 352, dither_q8: 112, sobel_ink: 300 },
   dore_woodcut: { tone_cuts: [0.34, 0.70], hatch_period: 4, hatch_min_run: 3, rim_cut: 0.22, flat_from_top: 1, dog_gain_q8: 148, contrast_q8: 340, dither_q8: 64, sobel_ink: 260 },
-  obra_dinn: { tone_cuts: [0.36, 0.74], hatch_period: 0, hatch_min_run: 0, rim_cut: 0.24, flat_from_top: 1, dog_gain_q8: 180, contrast_q8: 384, dither_q8: 192, sobel_ink: 280 },
+  maritime_stipple: { tone_cuts: [0.36, 0.74], hatch_period: 0, hatch_min_run: 0, rim_cut: 0.24, flat_from_top: 1, dog_gain_q8: 180, contrast_q8: 384, dither_q8: 192, sobel_ink: 280 },
 };
 
 /**
@@ -222,7 +222,7 @@ export function shadeCell(
 
   const sp = styleParams(look, opts);
 
-  if (look.style === 'portrait_chiaroscuro' || look.style === 'dore_woodcut' || look.style === 'obra_dinn') {
+  if (look.style === 'portrait_chiaroscuro' || look.style === 'dore_woodcut' || look.style === 'maritime_stipple') {
     shadeChiaroscuro(look, ramps, sp, opts, light, W, H, bx0, by0, bx1, by1, kind, part, material, rawNormal, shade, index, rule, S);
     return;
   }
@@ -328,7 +328,7 @@ function shadeChiaroscuro(
   const rampOf = ramps.ramps;
   const hasToneMod = Boolean(opts.toneMulQ8 || (opts.photoLuma && opts.mocapBlendQ8 !== undefined && opts.mocapBlendQ8 < 256));
   const isDore = look.style === 'dore_woodcut';
-  const isObra = look.style === 'obra_dinn';
+  const isMaritimeStipple = look.style === 'maritime_stipple';
   const l0 = light[0], l1 = light[1], l2 = light[2];
   // the blur reads two texels beyond the box
   const cx0 = bx0 - 2 < 0 ? 0 : bx0 - 2, cy0 = by0 - 2 < 0 ? 0 : by0 - 2;
@@ -427,7 +427,7 @@ function shadeChiaroscuro(
             }
           }
         }
-      } else if (isObra) {
+      } else if (isMaritimeStipple) {
         // 2-tone woodblock halftone stipple between darkest (0) and brightest (steps - 1), plus grazing rim.
         const o = k * 3;
         const rimBoost = look.rim > 0 && look.rim * rimTerm(rawNormal[o], rawNormal[o + 1], rawNormal[o + 2], l0, l1, l2) >= sp.rim_cut;

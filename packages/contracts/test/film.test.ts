@@ -39,7 +39,7 @@ describe('sakugra.film/1', () => {
   it('accepts a minimal one-shot film and resolves legacy cartridge aliases', () => {
     const film = minimalFilm();
     expect(validate(FilmDoc, film)).toEqual([]);
-    film.lanes.shots[0].cartridgeId = 'obra_dinn_stipple';
+    film.lanes.shots[0].cartridgeId = 'maritime_1bit_legacy';
     expect(validate(FilmDoc, film)).toEqual([]);
   });
 

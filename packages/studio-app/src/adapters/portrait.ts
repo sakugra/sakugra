@@ -30,7 +30,7 @@ export const PORTRAIT_SOURCE = 'pixel-renderer renderPortrait';
 /** Cell side of a portrait. */
 export const PORTRAIT_CELL = 160;
 /** The looks Portrait Forge offers first. Any look id of `LOOKS` renders. */
-export const PORTRAIT_LOOKS = ['portrait_chiaroscuro', 'dore_woodcut', 'obra_dinn', 'carved_woodcut'] as const;
+export const PORTRAIT_LOOKS = ['portrait_chiaroscuro', 'dore_woodcut', 'maritime_stipple', 'carved_woodcut'] as const;
 export const PORTRAIT_PRESETS = Object.keys(HEAD_PRESET_DEFAULTS) as PortraitHeadPreset[];
 export const PORTRAIT_RAMP_SPEC = 'hero';
 export { FACE_LANDMARK_COUNT, HEAD_PRESET_DEFAULTS, rgbaToPhotoLuma };

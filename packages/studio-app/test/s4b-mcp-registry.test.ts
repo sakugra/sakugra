@@ -44,7 +44,11 @@ afterEach(() => resetHumanSessionStore());
 
 describe('S4b MCP registry', () => {
   it('lists three alias-free views and dispatches legacy names through tools/call', async () => {
-    const model = ['sakugra_create', 'sakugra_adjust', 'sakugra_sketch', 'sakugra_approve', 'sakugra_import', 'sakugra_export', 'sakugra_viewer'];
+    const model = [
+      'sakugra_create', 'sakugra_adjust', 'sakugra_sketch', 'sakugra_approve', 'sakugra_import', 'sakugra_export', 'sakugra_viewer',
+      'sakugra_vfx', 'sakugra_rig', 'sakugra_blender',
+      'sakugra_catalog', 'sakugra_scene', 'sakugra_eval', 'sakugra_render', 'sakugra_inspect', 'sakugra_audio',
+    ];
     for (const surface of ['model', 'app', 'power'] as const) {
       const { result } = await rpc('tools/list', { surface });
       expect(result.tools).toEqual(listTools(surface));

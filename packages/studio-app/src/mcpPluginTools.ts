@@ -16,7 +16,7 @@ export interface SakugraToolDef extends BaseToolDef {
   _meta?: Record<string, unknown>;
 }
 
-export const SAKUGRA_SERVER_INFO = { name: 'sakugra-atelier-mcp', version: '3.0.0' } as const;
+export const SAKUGRA_SERVER_INFO = { name: 'sakugra-atelier-mcp', version: '4.0.0' } as const;
 export const DIRECT_SUBJECTS = ['kitsune', 'emblem', 'showcase', 'sprite', 'founder_bust', 'astrolabe', 'active_blender'] as const;
 export const ASPECT_SIZE: Readonly<Record<string, readonly [number, number]>> = { '9:16': [540, 960], '16:9': [960, 540], '1:1': [720, 720], '4:3': [800, 600] };
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'] as const;

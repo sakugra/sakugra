@@ -5,7 +5,7 @@ import { SAKUGRA_APP_RESOURCE_URI } from '../mcpAppHtml.ts';
 const ASPECTS = HUMAN_ASPECTS;
 export const SKETCH_MODES: Readonly<Record<string, SketchLayerKind>> = { silhouette_3d: 'silhouette', redline_fix: 'redline_fix', pose_guide: 'gesture_bone' };
 export const IMPORT_KINDS = ['mesh', 'blender', 'mocap', 'audio', 'take'] as const;
-export const EXPORT_FORMATS = ['png', 'mp4', 'sprite_sheet', 'music_video', 'audio_stems', 'midi'] as const;
+export const EXPORT_FORMATS = ['png', 'mp4', 'sprite_sheet', 'music_video', 'audio_stems', 'midi', 'glb', 'obj'] as const;
 
 const str = { type: 'string' } as const;
 const dial = { type: 'number', minimum: 0, maximum: 100 } as const;
@@ -53,8 +53,8 @@ export const HUMAN_MCP_TOOLS = [
     kind: pickOf(IMPORT_KINDS), path: { type: 'string', description: 'File path inside the project.' }, idea: str, mode: pickOf(['hand', 'face', 'full_body']),
     take: { type: 'object', description: 'Human take payload (tap, hum, curve, conduct, clicked_notes, or mocapStep). For MIDI, use kind "midi" with either base64 or a project-local path and optional authorship ("human" or "midi_import").' }, sessionId: sessionIdProp,
   }, ['kind']),
-  tool('sakugra_export', 'Save the finished output with proof that it holds zero AI pixels and a readability check.', {
-    format: pickOf(EXPORT_FORMATS), filmDoc: { type: 'object', description: 'Optional FilmDoc timeline for mp4.' }, exactCpuProof: { type: 'boolean' }, name: str, profile: pickOf(['master', 'social']), receiptMode: pickOf(['standard', 'social-safe']), skipVideo: { type: 'boolean' }, verifyRepeatAudio: { type: 'boolean' }, sessionId: sessionIdProp,
+  tool('sakugra_export', 'Save the finished output with proof that it holds zero AI pixels, C2PA Content Credentials, and a readability check.', {
+    format: pickOf(EXPORT_FORMATS), assetId: str, filmDoc: { type: 'object', description: 'Optional FilmDoc timeline for mp4.' }, exactCpuProof: { type: 'boolean' }, name: str, profile: pickOf(['master', 'social']), receiptMode: pickOf(['standard', 'social-safe']), skipVideo: { type: 'boolean' }, verifyRepeatAudio: { type: 'boolean' }, sessionId: sessionIdProp,
     width: { type: 'integer', minimum: 64, maximum: 1920, description: 'MP4 frame width in pixels (even).' },
     height: { type: 'integer', minimum: 64, maximum: 1920, description: 'MP4 frame height in pixels (even).' },
     fps: { type: 'integer', minimum: 1, maximum: 60, description: 'Still MP4 frames per second (default 60).' },

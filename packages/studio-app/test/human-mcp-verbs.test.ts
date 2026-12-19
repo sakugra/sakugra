@@ -66,11 +66,14 @@ describe('7-verb MCP surface', () => {
   const listTools = async (): Promise<Any[]> => ((await handleSakugraPluginJsonRpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' })) as Any).result.tools;
   const list = async (): Promise<string[]> => (await listTools()).map((t: Any) => t.name);
 
-  it('lists 10 model-visible tools plus app-only UI helpers by default, and the legacy list on request', async () => {
+  it('lists 16 model-visible tools plus app-only UI helpers by default, and the full power surface on request', async () => {
     const tools = await listTools();
-    expect(tools.filter((t) => isModelVisibleTool(t)).map((t) => t.name)).toEqual(['create', 'adjust', 'sketch', 'approve', 'import', 'export', 'viewer', 'vfx', 'rig', 'blender'].map((v) => `sakugra_${v}`));
+    expect(tools.filter((t) => isModelVisibleTool(t)).map((t) => t.name)).toEqual([
+      'create', 'adjust', 'sketch', 'approve', 'import', 'export', 'viewer',
+      'vfx', 'rig', 'blender', 'catalog', 'scene', 'eval', 'render', 'inspect', 'audio',
+    ].map((v) => `sakugra_${v}`));
     expect(tools.filter((t) => isAppOnlyTool(t)).map((t) => t.name)).toEqual([...APP_ONLY_UI_TOOL_NAMES]);
-    expect(SAKUGRA_PLUGIN_TOOLS.some((t) => HUMAN_MCP_TOOLS.some((h) => h.name === t.name))).toBe(false);
+    expect(HUMAN_MCP_TOOLS.every((h) => SAKUGRA_PLUGIN_TOOLS.some((t) => t.name === h.name))).toBe(true);
     process.env.SAKUGRA_MCP_SURFACE = 'full';
     expect(await list()).toEqual(SAKUGRA_PLUGIN_TOOLS.map((t) => t.name));
     delete process.env.SAKUGRA_MCP_SURFACE;

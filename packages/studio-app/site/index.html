@@ -3,334 +3,514 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sakugra — Instead of generating, teach AI to draw</title>
-<meta name="description" content="Sakugra draws every frame with construction lines, a 3D rig, Verlet cloth and your own hand as mocap, then prints it like an engraving under a riso overprint. 33 deterministic style cartridges, 0 AI-generated pixels, $0 cloud GPU.">
-<meta name="theme-color" content="#F7F3EA">
-<link rel="icon" type="image/png" href="./assets/brand/f03-seal-64.png">
-<link rel="stylesheet" href="./styles.css?v=21">
-<script src="./act2RigData.js?v=21" defer></script>
-<script src="./act2RigHost.js?v=21" defer></script>
-<script src="./scrollEngine.js?v=21" defer></script>
-<script src="./scrollGpu.js?v=21" defer></script>
-<script src="./support.js?v=21" defer></script>
+<title>Sakugra // Your Agent Just Got a Full Creative Studio</title>
+<meta name="description" content="Open-source (GPLv3) full-stack creative studio your AI agent directly interfaces with: 3D scenes, live Blender 5.3 co-work, chainable GPU VFX shaders, Verlet cloth, webcam mocap, deterministic DSP audio, and 60fps video editing. 0 AI-generated pixels.">
+<meta name="theme-color" content="#06070D">
+<meta property="og:title" content="Sakugra // Your Agent Just Got a Full Creative Studio">
+<meta property="og:description" content="3D scenes, live Blender 5.3, chainable GPU VFX, Verlet cloth, mocap, DSP audio, and 60fps video. 0 AI pixels. Free GPLv3 open source.">
+<meta property="og:image" content="./assets/plates/og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="./assets/plates/og-card.png">
+<link rel="icon" type="image/png" href="./assets/brand/chrome-seal-64.png">
+<link rel="stylesheet" href="./styles.css?v=22">
+<script src="./scrollGpu.js?v=22" defer></script>
+<script src="./scrollEngine.js?v=22" defer></script>
+<script src="./support.js?v=22" defer></script>
 </head>
 <body>
 <svg class="defs" aria-hidden="true" focusable="false">
-<defs>
-<symbol id="mark" viewBox="0 0 512 512"><use href="./mark.svg#mark"/></symbol>
-</defs>
+  <defs>
+    <symbol id="mark" viewBox="0 0 512 512"><use href="./mark.svg#mark"/></symbol>
+  </defs>
 </svg>
 
+<canvas id="chrome-bg" class="chrome-bg" aria-hidden="true"></canvas>
+<div class="bg-scanlines" aria-hidden="true"></div>
+
+<div class="page-shell">
 <header class="nav">
-<div class="nav-in">
-<a class="brand" href="#top" aria-label="Sakugra home"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span class="brand-word" aria-hidden="true">Sakugra</span></a>
-<nav class="nav-links" aria-label="Sections">
-<a href="#story">How it draws</a>
-<a href="#act-4">Styles</a>
-<a href="#act-5">Co-Director</a>
-<a href="#get">Get it</a>
-</nav>
-<a class="btn btn-line nav-fb" href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a>
-<a class="btn btn-solid nav-cta" href="https://github.com/sakugra/sakugra" rel="noopener">Get Sakugra</a>
-</div>
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="Sakugra home">
+      <svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg>
+      <span class="brand-word" aria-hidden="true">SAKUGRA</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#tunnel">5-Stage Core</a>
+      <a href="#engines">6 Engines</a>
+      <a href="#lab">Break It Live</a>
+      <a href="#proofs">Proof Wall</a>
+      <a href="#install">Get It</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-ghost btn-sm" href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a>
+      <a class="btn btn-chrome btn-sm" href="#install">Plug In MCP</a>
+    </div>
+  </div>
 </header>
 
 <main id="top">
-<section class="hero wrap" aria-labelledby="hero-title">
-<div class="hero-copy">
-<p class="eyebrow">Zero AI pixels · $0 cloud GPU</p>
-<h1 id="hero-title"><em>Instead of generating,</em> <span>teach AI to draw.</span></h1>
-<p class="lead lead-s">A 3D rig, real cloth physics and your hand as mocap. Same input, same pixels, every time.</p>
-<p class="lead lead-l">Every frame is cut like an engraver's plate: construction arcs, a 3D rig, real cloth, your own hand as mocap. Same input, same pixels.</p>
-<div class="cta-row">
-<a class="btn btn-primary" href="#story">Watch it draw</a>
-<a class="btn btn-text" href="https://github.com/sakugra/sakugra" rel="noopener">GPLv3 open source <span aria-hidden="true">→</span></a>
-</div>
-<p class="note">Open source under GPLv3. Every chat thread spawns an isolated in-chat Live Preview alongside Blender 5.3 while your LLM directs GPU style shaders, 2D anime VFX, cloth, mocap, and 7 deterministic sonic cartridges. All 33 style cartridges, free.</p>
-</div>
+  <!-- GEAR 01 // LIQUID-CHROME HERO + FLOATING Y2K STUDIO OS WINDOW -->
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="dateline"><span class="led-pip" aria-hidden="true"></span>GPLV3 OPEN SOURCE <span class="sep">/</span> 0 AI PIXELS <span class="sep">/</span> LOCAL MCP STUDIO <span class="sep">/</span> REV 04.0</p>
+      <h1 id="hero-title" class="hero-title chrome-text k-skew">TEACH YOUR AGENT TO DIRECT.</h1>
+      <p class="hero-sub">Not a prompt wrapper. Not a preset filter pack. <b>Sakugra</b> is a full-stack animation, 3D, VFX, audio, and video engine that your AI agent directly writes to, inspects, and edits live in front of you.</p>
+      <div class="hero-cta">
+        <a class="btn btn-chrome" href="#install">Install in 1 Command ▸</a>
+        <a class="btn btn-redline" href="#lab">Break the Engine Live ◈</a>
+        <a class="btn btn-ghost" href="https://github.com/sakugra/sakugra" rel="noopener">GitHub Source ↗</a>
+      </div>
+      <dl class="spec-strip" aria-label="Engine specifications">
+        <div><dt>MCP SURFACE</dt><dd>16 TOOLS</dd></div>
+        <div><dt>REALTIME</dt><dd>60FPS GPU</dd></div>
+        <div><dt>3D BRIDGE</dt><dd>BLENDER 5.3</dd></div>
+        <div><dt>PROVENANCE</dt><dd>0 AI PIXELS</dd></div>
+      </dl>
+    </div>
 
-<figure class="proof" aria-labelledby="proof-cap">
-<div class="plates" data-hero-plates>
-<div role="tabpanel" id="plate-crane" aria-labelledby="tab-plate-crane" data-caption="Plate I — Swallow-Crane. A cobalt rig mesh unfurls into six burin feathers over a vermilion sun.">
-<img class="ink-cobalt" src="./assets/plates/f06-crane-cobalt.png" alt="" width="1440" height="1080" decoding="async">
-<img class="ink-vermilion" src="./assets/plates/f06-crane-vermilion.png" alt="" width="1440" height="1080" decoding="async">
-<img class="ink-key" src="./assets/plates/f06-crane-key.png" alt="" width="1440" height="1080" decoding="async" fetchpriority="high">
-<svg role="img" aria-label="Plate I, Swallow-Crane: a cobalt rig mesh unfurls into six burin feathers over a vermilion sun"><text class="lbl-rig" x="8%" y="97%" dy="0.36em">RIG 03 / 23 VERTS</text><text class="lbl-burin" x="92%" y="97%" dy="0.36em" text-anchor="end">BURIN / 6 FEATHERS</text></svg>
-</div>
-<div role="tabpanel" id="plate-sphere" aria-labelledby="tab-plate-sphere" data-caption="Plate II — Burin Sphere. A cobalt meridian rig shaded by swell-lines under a stippled vermilion sun." hidden>
-<img class="ink-cobalt" src="./assets/plates/w08-sphere-cobalt.png" alt="" width="1440" height="1080" loading="lazy" decoding="async">
-<img class="ink-vermilion" src="./assets/plates/w08-sphere-vermilion.png" alt="" width="1440" height="1080" loading="lazy" decoding="async">
-<img class="ink-key" src="./assets/plates/w08-sphere-key.png" alt="" width="1440" height="1080" loading="lazy" decoding="async">
-<svg role="img" aria-label="Plate II, Burin Sphere: a cobalt meridian rig shaded by swell-lines under a stippled vermilion sun"><text class="lbl-rig" x="8%" y="97%" dy="0.36em">RIG 08 / MERIDIANS</text><text class="lbl-burin" x="92%" y="97%" dy="0.36em" text-anchor="end">BURIN / SWELL-LINES</text></svg>
-</div>
-</div>
-<div class="proof-controls">
-<div class="proof-tabs" role="tablist" aria-label="Hero proof plates">
-<button type="button" role="tab" id="tab-plate-crane" aria-controls="plate-crane" aria-selected="true" aria-label="Plate I: Swallow-Crane" data-plate-tab>Plate I</button>
-<button type="button" role="tab" id="tab-plate-sphere" aria-controls="plate-sphere" aria-selected="false" aria-label="Plate II: Burin Sphere" tabindex="-1" data-plate-tab>Plate II</button>
-</div>
-<div class="drums" role="group" aria-label="Ink drums">
-<button class="btn drum" type="button" data-drum="key" aria-pressed="true" aria-label="Key drum"><span class="disc" aria-hidden="true">K</span></button>
-<button class="btn drum" type="button" data-drum="vermilion" aria-pressed="true" aria-label="Vermilion drum"><span class="disc" aria-hidden="true">V</span></button>
-<button class="btn drum" type="button" data-drum="cobalt" aria-pressed="true" aria-label="Cobalt drum"><span class="disc" aria-hidden="true">C</span></button>
-</div>
-<label class="hero-scrub"><span>Rig</span><input type="range" min="0" max="100" value="50" step="1" data-hero-scrub aria-label="Crossfade from the cobalt rig to the burin print"><span>Burin</span></label>
-</div>
-<figcaption id="proof-cap">Plate I — Swallow-Crane. A cobalt rig mesh unfurls into six burin feathers over a vermilion sun.</figcaption>
-</figure>
-</section>
+    <div class="hero-win-wrap">
+      <div class="win hero-win" data-hero-win>
+        <div class="win-bar drag-handle" data-hero-drag title="Drag window on desktop">
+          <span class="win-title">◈ <span data-hero-status>RAYMARCH_CHROME.SYS</span> // THREAD_01</span>
+          <div class="win-btns">
+            <button type="button" class="win-dot" data-hero-reset aria-label="Snap window home">⌂</button>
+            <button type="button" class="win-dot" data-hero-cycle aria-label="Cycle shader">□</button>
+            <button type="button" class="win-dot dot-x" data-win-shake aria-label="Trigger spark">×</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="hero-plate-frame">
+            <img src="./assets/plates/chrome-hero.png" alt="Raymarched iridescent liquid-chrome 3D sculpture over a glowing cyan perspective grid, rendered deterministically with Sakugra" width="1080" height="720" fetchpriority="high" decoding="async">
+          </div>
+          <div class="hero-win-hud">
+            <span>ENGINE: <b>SAKUGRA V4 DETERMINISTIC</b></span>
+            <span>RECEIPT: <b>SHA-256 VERIFIED</b></span>
+          </div>
+          <div class="hero-win-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-hero-cycle>Mutate Live Backdrop ✦</button>
+            <a class="btn btn-ghost btn-sm" href="./download.html">Blender 5.3 + Setup</a>
+          </div>
+        </div>
+        <div class="win-serial"><span>SKU-0400-V4 // DRAG TITLEBAR</span><b>0 AI PX</b><span class="barcode" aria-hidden="true"></span></div>
+      </div>
+    </div>
+  </section>
 
-<section class="colophon wrap" aria-label="Sakugra in three numbers">
-<ul class="facts">
-<li><b>0</b><span>AI-generated<br>pixels</span></li>
-<li><b>$0</b><span>cloud GPU<br>per frame</span></li>
-<li><b>33</b><span>deterministic<br>style cartridges</span></li>
-</ul>
-<p class="self-drawn" data-self-drawn-callout><span>This website was itself drawn and plated with Sakugra.</span> <a class="btn btn-line" href="#drawn-with-sakugra">Inspect how this page was drawn <span aria-hidden="true">↓</span></a></p>
-</section>
+  <!-- DUAL COUNTER-SCROLLING DIAGONAL HAZARD RIBBONS -->
+  <div class="ribbons" aria-hidden="true">
+    <div class="ribbon ribbon-a">
+      <span class="ribbon-track" data-ribbon-a>3D SCENES // LIVE BLENDER 5.3 // GPU VFX SHADER GRAPH // VERLET CLOTH // WEBCAM MOCAP // PHASE-ACCUMULATOR DSP AUDIO // TIMELINE MP4 + C2PA // ZERO GENERATIVE PIXELS // 3D SCENES // LIVE BLENDER 5.3 // GPU VFX SHADER GRAPH // VERLET CLOTH // WEBCAM MOCAP // PHASE-ACCUMULATOR DSP AUDIO // TIMELINE MP4 + C2PA // ZERO GENERATIVE PIXELS // </span>
+    </div>
+    <div class="ribbon ribbon-b">
+      <span class="ribbon-track" data-ribbon-b>ONE MCP SERVER // ISOLATED LIVE PREVIEW PER CHAT // REAL CODE YOU CAN EDIT // GLB + OBJ ROUNDTRIP // WAV LIP-SYNC // 8-DIR SPRITES // FREE GPLV3 OPEN SOURCE // ONE MCP SERVER // ISOLATED LIVE PREVIEW PER CHAT // REAL CODE YOU CAN EDIT // GLB + OBJ ROUNDTRIP // WAV LIP-SYNC // 8-DIR SPRITES // FREE GPLV3 OPEN SOURCE // </span>
+    </div>
+  </div>
 
-<section id="drawn-with-sakugra" class="drawn" data-drawn-with-sakugra aria-labelledby="drawn-title">
-<div class="wrap">
-<p class="eyebrow">Colophon · proof ledger</p>
-<h2 id="drawn-title"><em>This page was</em> drawn with Sakugra.</h2>
-<p class="lead">Every picture on sakugra.com is real Sakugra output: zero AI-generated pixels, zero stock art, zero external fonts or CDNs.</p>
-<ol class="proofs">
-<li><h3>Hero three-drum overprint plates</h3><p class="code">F06 Swallow-Crane · W08 Burin Sphere</p><p>Cut from 3D rig facets and tapered burin strokes into separate key, riso vermilion and soy cobalt drums, overprinted live with <span class="code">mix-blend-mode: multiply</span>.</p><p class="path">./assets/plates/f06-crane-*.png · ./assets/plates/w08-sphere-*.png</p><a class="btn btn-line" href="#top">Pull hero drums <span aria-hidden="true">↑</span></a></li>
-<li><h3>All 33 style showcases</h3><p class="code">A01–F33 · incl. F33 Art Deco Sunburst</p><p>Rendered from one shared G-buffer and <span class="code">CartridgeSurfaceSample</span> pipeline, then relit live in Act IV with a SHA-256 receipt for every frame.</p><p class="path">./assets/showcases/*.png</p><a class="btn btn-line" href="#act-4">Jump to 33-style deck <span aria-hidden="true">↓</span></a></li>
-<li><h3>Five-act live atelier canvas</h3><p class="code">act2RigHost.js · scrollEngine.js · scrollGpu.js &lt; 12 KB WebGL2</p><p>Compass construction arcs, an 18-bone 3D rig with 6×7 Verlet crimson drapery, a four-pass G-buffer wipe over a physical <span class="code">SurfaceReliefPlate</span> micro-tooth, and <span class="code">GPU Fast</span> + <span class="code">CPU Bit-Exact</span> compute modes for $0 cloud GPU.</p><p class="path">./act2RigHost.js · ./scrollEngine.js · ./scrollGpu.js</p><a class="btn btn-line" href="#story">Scrub the five acts <span aria-hidden="true">↓</span></a></li>
-<li><h3>F03 dividers seal and asset manifest</h3><p class="code">"ai_generated_pixels": 0</p><p>Every raster byte and vector path on this site is listed with its SHA-256 in the manifest, sealed with zero AI-generated pixels.</p><p class="path">./mark.svg · ./assets/brand/f03-seal-64.png · ./assets/manifest.json</p><a class="btn btn-line" href="./assets/manifest.json">Inspect manifest.json (0 AI pixels)</a></li>
-</ol>
-</div>
-</section>
+  <!-- 01 · EXPLODING 5-PHASE SCROLL-SCRUBBED STUDIO MONITOR -->
+  <section id="tunnel" class="tunnel-sec wrap" aria-labelledby="tunnel-title">
+    <div class="sec-head">
+      <p class="eyebrow">01 · SCROLL-SCRUBBED PIPELINE</p>
+      <h2 id="tunnel-title" class="chrome-text k-skew">SCROLL TO EXPLODE THE ENGINE.</h2>
+      <p>Keep scrolling (or drag the thumb slider). Watch one deterministic pipeline morph from raw 3D scene geometry into Blender AOV peels, composable GPU VFX shaders, live Verlet cloth + rig mocap, and a SHA-256 sealed NLE cut.</p>
+    </div>
 
-<section id="story" class="story" aria-label="How Sakugra draws, in five acts">
-<div class="wrap story-in">
-<div class="stage-col">
-<div class="stage" data-stage>
-<p class="stage-head"><span><span data-act-chip>Act I</span> — <span data-act-title>Construction &amp; burin</span></span><span class="fps" data-fps aria-hidden="true">60 fps</span></p>
-<div class="plate"><img class="plate-art" data-stage-showcase src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="./assets/showcases/e25-pointcloud_depth_relight.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async" hidden><canvas id="atelier" data-canvas="atelier" role="img" aria-label="Sakugra artwork being drawn live as you scroll"></canvas></div>
-<div class="scrub">
-<label class="sr-only" for="scrub">Scrub the drawing</label>
-<input id="scrub" type="range" min="0" max="1000" value="0" step="1" data-scrub>
-<span class="scrub-pct" data-progress>0%</span>
-</div>
-<p class="stage-hint" data-stage-hint>Move across the plate to carry the torch.</p>
-</div>
-</div>
+    <div class="tunnel-runway" data-tunnel-runway>
+      <div class="tunnel-sticky">
+        <div class="win">
+          <div class="win-bar bar-mag">
+            <span class="win-title">▸ <span data-stage-title>01 // 3D SCENE ENGINE</span></span>
+            <div class="win-btns">
+              <button type="button" class="win-dot" data-win-shake aria-label="Shake monitor">_</button>
+              <button type="button" class="win-dot dot-x" data-win-shake aria-label="Spark burst">×</button>
+            </div>
+          </div>
+          <div class="win-body">
+            <div class="tunnel-grid">
+              <div>
+                <div class="stage-frame">
+                  <canvas id="stage-canvas" role="img" aria-label="Interactive live studio canvas morphing across 3D scene graph, Blender AOV layers, GPU VFX pass wipe, Verlet cloth skeleton, and NLE audio timeline"></canvas>
+                  <div class="aov-shards" aria-hidden="true">
+                    <span class="aov-chip aov-c1" data-aov-chip>AOV.01 BASE_TONE</span>
+                    <span class="aov-chip aov-c2" data-aov-chip>AOV.02 3D_NORMALS</span>
+                    <span class="aov-chip aov-c3" data-aov-chip>SIM.03 VERLET_6X7</span>
+                    <span class="aov-chip aov-c4" data-aov-chip>CHK.04 0_AI_PIXELS</span>
+                  </div>
+                </div>
+                <div class="stage-scrub">
+                  <label for="stage-scrub">SCRUB</label>
+                  <input id="stage-scrub" type="range" min="0" max="1000" value="0" step="1" data-stage-scrub aria-label="Scrub the 5-stage live engine pipeline">
+                  <span class="code" data-stage-pct>0%</span>
+                </div>
+              </div>
 
-<div class="chapters">
-<article class="chapter" id="act-1" data-chapter="0">
-<p class="act-num" aria-hidden="true">I</p>
-<p class="eyebrow">Act I — Construction</p>
-<h2>Every line starts as a construction.</h2>
-<p>A Sakugra frame begins the way an engraver lays out a plate. Cobalt compass arcs set the gesture, tangent handles lock each curve, then one variable-pressure burin pass commits the line and a vermilion drum overprints the accent.</p>
-<figure class="act-plate"><div class="plate"><canvas data-act-plate="0" role="img" aria-label="The Swallow-Crane plate built in three pulls: cobalt rig, burin key line, vermilion sun"></canvas></div><figcaption>Fig. I — Cobalt rig, burin key, vermilion drum: three pulls, one plate.</figcaption></figure>
-<ul class="marks">
-<li>Cobalt construction</li>
-<li>Burin final line</li>
-<li>Vermilion drum</li>
-</ul>
-<p class="note">The crane's wing and six feathers are drawn from stroke data, never sampled from noise.</p>
-</article>
+              <div class="phase-stack" role="group" aria-label="Pipeline stages">
+                <button type="button" class="phase-card active" data-phase-idx="0"><b>01 // 3D &amp; 2D SCENES</b><span>Build arbitrary 3D primitives, SDFs, SVG vectors, typography, and 60fps buildFrame animations.</span></button>
+                <button type="button" class="phase-card" data-phase-idx="1"><b>02 // BLENDER 5.3 CO-WORK</b><span>Inspect live .blend scenes, execute Python bpy recipes, and peel Cycles/EEVEE AOV passes.</span></button>
+                <button type="button" class="phase-card" data-phase-idx="2"><b>03 // GPU VFX SHADERS</b><span>Stack edge-directed Sobel ASCII, liquid chrome, CRT phosphor, halation, and anime impact frames.</span></button>
+                <button type="button" class="phase-card" data-phase-idx="3"><b>04 // RIGS, CLOTH &amp; MOCAP</b><span>Drive 18-bone 3D rigs, 6x7 Verlet cloth, webcam hand/body mocap, and WAV lip-sync.</span></button>
+                <button type="button" class="phase-card" data-phase-idx="4"><b>05 // DSP AUDIO &amp; MP4</b><span>Synthesize beat-locked tracks + CC0 foley, audit Gate 9 sight plates, and seal MP4 with C2PA.</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-<article class="chapter" id="act-2" data-chapter="1">
-<p class="act-num" aria-hidden="true">II</p>
-<p class="eyebrow">Act II — Rig, cloth and mocap</p>
-<h2>Under the line is a real body.</h2>
-<p>An 18-bone, 664-triangle 3D sentinel rig you can spin, 6×7 Verlet crimson drapery solved live on every frame, orbiting faceted crystal shards, and your own hand or webcam as deterministic mocap. Flip environments in one click from dry cotton rag to a nocturnal water mirror or a pointer-driven raking torch.</p>
-<figure class="act-plate"><div class="plate"><canvas data-act-plate="1" role="img" aria-label="An 18-bone 3D rig on a turntable with 6 by 7 Verlet crimson drapery and orbiting crystal shards"></canvas></div><figcaption>Fig. II — 18-bone 3D sentinel rig, 6×7 Verlet crimson drapery and faceted shards.</figcaption></figure>
-<div class="act2-ctl" data-act2-controls>
-<div class="pill-bar" role="group" aria-label="Act II lighting environment">
-<button class="btn btn-line pill-sm" type="button" data-act2-env="dry_rag" aria-pressed="true">Dry Rag</button>
-<button class="btn btn-line pill-sm" type="button" data-act2-env="wet_night" aria-pressed="false">Wet Night</button>
-<button class="btn btn-line pill-sm" type="button" data-act2-env="raking_torch" aria-pressed="false">Raking Torch</button>
-</div>
-<label class="hero-scrub"><span>Detail</span><input type="range" min="0" max="100" value="50" step="1" data-act2-detail aria-label="Act II octave burin hatching detail, 0 to 100"></label>
-</div>
-<ul class="marks">
-<li>18-bone 3D rig</li>
-<li>6×7 Verlet drapery</li>
-<li>3-mode environment</li>
-</ul>
-<p class="note">You act it out. The rig follows. Nothing is invented from frame to frame.</p>
-</article>
+  <!-- 02 · HORIZONTAL SCROLL-JACKED 3D ENGINE CONVEYOR -->
+  <section id="engines" class="conveyor-sec wrap" aria-labelledby="engines-title">
+    <div class="conveyor-runway" data-conveyor-runway>
+      <div class="conveyor-sticky">
+        <div class="conveyor-head">
+          <div class="sec-head">
+            <p class="eyebrow">02 · SIX DETERMINISTIC ENGINES</p>
+            <h2 id="engines-title" class="chrome-text k-skew">FORGET CANNED PRESETS.</h2>
+            <p>Your LLM interfaces directly with six deterministic engines and sees spatial telemetry, pass peels, and audio plates back in real time so every edit gets sharper.</p>
+          </div>
+          <div class="conveyor-nav">
+            <button type="button" class="btn btn-ghost btn-sm" data-conveyor-step="-1" aria-label="Previous engine">◀</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-conveyor-step="1" aria-label="Next engine">▶</button>
+          </div>
+        </div>
 
-<article class="chapter" id="act-3" data-chapter="2">
-<p class="act-num" aria-hidden="true">III</p>
-<p class="eyebrow">Act III — Four passes &amp; paper relief</p>
-<h2>Four passes, pulled into one print.</h2>
-<p>Each frame renders four clean passes — running in <span class="code">GPU Fast</span> during interactive look-dev or locked to <span class="code">CPU Bit-Exact</span> for cross-machine SHA-256 proofs. A registration bar then pulls them across a physical <span class="code">SurfaceReliefPlate</span> cotton-rag micro-tooth into a two-drum overprint.</p>
-<figure class="act-plate"><div class="plate"><canvas data-act-plate="2" role="img" aria-label="Four render passes, base tone, normals, emission and part ID, pulled into the finished print by a registration bar"></canvas></div><figcaption>Fig. III — Four passes, drawn into register by the bar.</figcaption></figure>
-<div class="act3-ctl" data-act3-controls>
-<label class="act3-field"><span>Exploded pass</span><select data-act3-pass>
-<option value="auto" selected>Auto Wipe</option>
-<option value="1">1 · Base Tone</option>
-<option value="2">2 · 3D Normals &amp; Shadow</option>
-<option value="3">3 · Cloth &amp; Keypose</option>
-<option value="4">4 · Cartridge Print</option>
-</select></label>
-<label class="hero-scrub"><span>Detail</span><input type="range" min="0" max="100" value="55" step="1" data-act3-detail aria-label="Burin and overprint detail, 0 to 100"></label>
-<output class="act3-readout" data-act3-readout>Detail 55 · Register ±0.0 px · Negative space ≥ 22%</output>
-</div>
-<ol class="passes">
-<li><b>Base tone</b> — two-drum flat ink</li>
-<li><b>Normals</b> surface direction</li>
-<li><b>Emission</b> the vermilion separation</li>
-<li><b>Part ID</b> keylines for the burin</li>
-</ol>
-</article>
+        <div class="conveyor-viewport" data-conveyor-viewport>
+          <div class="conveyor-track" data-conveyor-track>
+            <article class="win engine-card" data-engine-card>
+              <div class="win-bar"><span>01_SCENE_3D.EXE</span><div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div></div>
+              <div class="win-body">
+                <h3>3D, 2D &amp; Code Scenes</h3>
+                <p>Author original true-perspective 3D worlds, import textured .OBJ/.GLB meshes, run sandboxed 60fps <span class="code">buildFrame(t)</span> animation scripts, and inspect bounding boxes before rendering.</p>
+                <dl class="engine-spec">
+                  <div><dt>VERBS</dt><dd>sakugra_scene · sakugra_eval · sakugra_inspect</dd></div>
+                  <div><dt>FORMAT</dt><dd>.GLB · .OBJ · 60FPS DETERMINISTIC</dd></div>
+                </dl>
+                <div class="engine-cmd">sakugra_scene({ action: "add_node", shape: "torus" })</div>
+              </div>
+            </article>
 
-<article class="chapter" id="act-4" data-chapter="3">
-<p class="act-num" aria-hidden="true">IV</p>
-<p class="eyebrow">Act IV — Curated medium system</p>
-<h2>Thirty-three cartridges, one torch.</h2>
-<p>Curated by physical medium so motion never swims: 60fps 3D cinema heroes, print &amp; editorial plates, and composable camera optics — every plate backed by a downloadable SHA-256 provenance receipt.</p>
-<p class="note">Move a mouse or a finger across the live plate to carry the torch. The light re-shades every surface normal and paper-tooth fiber as it goes.</p>
-<div class="mobile-stage" data-mobile-stage>
-<div class="stage">
-<p class="stage-head"><span><span class="code" data-mobile-code>E25</span> <span data-mobile-title>Point-Cloud &amp; 2.5D Torch Relight</span></span></p>
-<div class="plate"><img class="plate-art" data-stage-showcase src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="./assets/showcases/e25-pointcloud_depth_relight.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><canvas id="atelier-mobile" role="img" aria-label="Selected style cartridge, relit live"></canvas></div>
-</div>
-</div>
-<div class="deck" role="group" aria-label="Style cartridges" data-deck>
-<p class="eyebrow">E · Liminal, dark and spatial</p>
-<div class="featured">
-<button class="cart cart-f" data-cartridge-id="webcore_mixed_collage" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/e21-webcore_mixed_collage.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E21</span><span class="cart-title">Webcore Mixed-Res Collage</span></button>
-<button class="cart cart-f" data-cartridge-id="liminal_digicam_monolith" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/e22-liminal_digicam_monolith.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E22</span><span class="cart-title">Liminal Digicam &amp; JPEG Monolith</span></button>
-<button class="cart cart-f" data-cartridge-id="sfumato_violet_portal" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/e23-sfumato_violet_portal.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E23</span><span class="cart-title">Dark-Romantic Sfumato &amp; Violet Portal</span></button>
-<button class="cart cart-f" data-cartridge-id="chalk_stipple_biolum" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/e24-chalk_stipple_biolum.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E24</span><span class="cart-title">Dry-Chalk Bioluminescent Stipple</span></button>
-<button class="cart cart-f" data-cartridge-id="pointcloud_depth_relight" data-medium="cinema" aria-pressed="true"><img data-src="./assets/showcases/e25-pointcloud_depth_relight.png?v=14" alt="" width="640" height="480" loading="lazy" decoding="async"><span class="cart-code">E25</span><span class="cart-title">Point-Cloud &amp; 2.5D Torch Relight</span></button>
-</div>
-<div class="medium-bar" role="group" aria-label="Filter cartridges by medium" data-medium-bar>
-<button class="btn btn-line pill-sm" type="button" data-medium-filter="all" aria-pressed="true">All Curated</button>
-<button class="btn btn-line pill-sm" type="button" data-medium-filter="cinema" aria-pressed="false">60fps Cinema</button>
-<button class="btn btn-line pill-sm" type="button" data-medium-filter="print" aria-pressed="false">Print &amp; Editorial</button>
-<button class="btn btn-line pill-sm" type="button" data-medium-filter="optic" aria-pressed="false">Composable Optics</button>
-</div>
-<div class="deck-group" data-medium-group="cinema">
-<p class="eyebrow">Tier I · 60fps Cinema — surface-anchored motion heroes</p>
-<button class="cart cart-row" data-cartridge-id="dore_engraving" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/b06-dore_engraving.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B06</span><span class="cart-title">Gustave Dore Contour Engraving</span></button>
-<button class="cart cart-row" data-cartridge-id="raymarched_pbr_noir" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/d16-raymarched_pbr_noir.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D16</span><span class="cart-title">Raymarched PBR Noir &amp; Volumetrics</span></button>
-<button class="cart cart-row" data-cartridge-id="chiaroscuro_statue" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/b09-chiaroscuro_statue.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B09</span><span class="cart-title">Chiaroscuro Raking-Light Statue</span></button>
-<button class="cart cart-row" data-cartridge-id="dreamscape_sunlit_portal" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/f28-dreamscape_sunlit_portal.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F28</span><span class="cart-title">Sunlit Dreamscape Portal &amp; Cast Shadow</span></button>
-<button class="cart cart-row" data-cartridge-id="cybersigil_chrome" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/a01-cybersigil_chrome.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A01</span><span class="cart-title">Cybersigil Chrome</span></button>
-<button class="cart cart-row" data-cartridge-id="vector_surrealism_totem" data-medium="cinema" aria-pressed="false"><img data-src="./assets/showcases/f31-vector_surrealism_totem.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F31</span><span class="cart-title">Crisp-Stroke Vector-Surrealism &amp; Escher Maze</span></button>
-</div>
-<div class="deck-group" data-medium-group="print">
-<p class="eyebrow">Tier II · Print &amp; Editorial — posters, schematics &amp; web layouts</p>
-<button class="cart cart-row" data-cartridge-id="maritime_1bit_stipple" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/b07-maritime_1bit_stipple.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B07</span><span class="cart-title">1-Bit Maritime Stipple</span></button>
-<button class="cart cart-row" data-cartridge-id="sobel_ascii" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/c11-sobel_ascii.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C11</span><span class="cart-title">Edge-Directed Sobel ASCII</span></button>
-<button class="cart cart-row" data-cartridge-id="risograph_2ink" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/b10-risograph_2ink.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B10</span><span class="cart-title">Risograph 2-Ink Overprint</span></button>
-<button class="cart cart-row" data-cartridge-id="carved_linocut" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/b08-carved_linocut.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">B08</span><span class="cart-title">Carved Linocut Woodblock</span></button>
-<button class="cart cart-row" data-cartridge-id="neoswiss_architectural_grid" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f30-neoswiss_architectural_grid.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F30</span><span class="cart-title">Neo-Swiss Architectural Grid &amp; Swell-Line</span></button>
-<button class="cart cart-row" data-cartridge-id="art_deco_gilded_sunburst" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f33-art_deco_gilded_sunburst.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F33</span><span class="cart-title">Art Deco Sunburst &amp; Gilded Brass Relief</span></button>
-<button class="cart cart-row" data-cartridge-id="cad_cutaway" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/d20-cad_cutaway.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D20</span><span class="cart-title">Architectural CAD Cutaway</span></button>
-<button class="cart cart-row" data-cartridge-id="comic_halftone_12fps" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/d18-comic_halftone_12fps.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D18</span><span class="cart-title">Comic Halftone Stepped-12fps</span></button>
-<button class="cart cart-row" data-cartridge-id="kdesign_kinetic_bento" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f27-kdesign_kinetic_bento.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F27</span><span class="cart-title">Seoul Kinetic Modular Poster</span></button>
-<button class="cart cart-row" data-cartridge-id="acidwave_liquid_chrome" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/f26-acidwave_liquid_chrome.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F26</span><span class="cart-title">Acidwave Liquid Mercury &amp; Rave Grid</span></button>
-<button class="cart cart-row" data-cartridge-id="vermilion_punk_zine" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/a04-vermilion_punk_zine.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A04</span><span class="cart-title">Vermilion Punk Zine</span></button>
-<button class="cart cart-row" data-cartridge-id="solarized_y2k_ui" data-medium="print" aria-pressed="false"><img data-src="./assets/showcases/a02-solarized_y2k_ui.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A02</span><span class="cart-title">Solarized Y2K Media UI</span></button>
-</div>
-<div class="deck-group" data-medium-group="optic">
-<p class="eyebrow">Tier III · Composable Optics — beat interrupts &amp; lens passes</p>
-<button class="cart cart-row" data-cartridge-id="raw_sakuga_impact" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/d19-raw_sakuga_impact.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D19</span><span class="cart-title">Raw Sakuga Impact Strobe</span></button>
-<button class="cart cart-row" data-cartridge-id="hyperbloom_fluted_halation" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/f29-hyperbloom_fluted_halation.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F29</span><span class="cart-title">Hyperbloom Long-Exposure &amp; Fluted Glass</span></button>
-<button class="cart cart-row" data-cartridge-id="technical_xray_4pass" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c15-technical_xray_4pass.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C15</span><span class="cart-title">4-Pass Technical X-Ray</span></button>
-<button class="cart cart-row" data-cartridge-id="spark_contour_mythic" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/f32-spark_contour_mythic.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">F32</span><span class="cart-title">Spark-Traced Mythic Contour &amp; Radial Shimmer</span></button>
-<button class="cart cart-row" data-cartridge-id="angelcore_silver_foil" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/a05-angelcore_silver_foil.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A05</span><span class="cart-title">Angelcore Silver Foil</span></button>
-<button class="cart cart-row" data-cartridge-id="causal_datamosh" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c13-causal_datamosh.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C13</span><span class="cart-title">Causal Datamosh &amp; Slice-Tear</span></button>
-<button class="cart cart-row" data-cartridge-id="quadtree_reticles" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c12-quadtree_reticles.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C12</span><span class="cart-title">Quadtree Target Reticles</span></button>
-<button class="cart cart-row" data-cartridge-id="haunted_phosphor" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/a03-haunted_phosphor.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">A03</span><span class="cart-title">Haunted Phosphor Photobash</span></button>
-<button class="cart cart-row" data-cartridge-id="crt_shadow_mask" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/c14-crt_shadow_mask.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">C14</span><span class="cart-title">CRT Phosphor Shadow-Mask</span></button>
-<button class="cart cart-row" data-cartridge-id="affine_vertex_wobble" data-medium="optic" aria-pressed="false"><img data-src="./assets/showcases/d17-affine_vertex_wobble.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><span class="cart-code">D17</span><span class="cart-title">32-Bit Affine Vertex Wobble</span></button>
-</div>
-</div>
-<div class="receipt" data-receipt aria-live="polite">
-<h3>Provenance receipt</h3>
-<dl>
-<dt>Cartridge</dt><dd data-receipt-cart>—</dd>
-<dt>Kernel</dt><dd class="code" data-receipt-kernel>—</dd>
-<dt>AI-generated pixels</dt><dd class="code">0</dd>
-<dt>Cloud GPU</dt><dd>$0.00, runs on your device</dd>
-<dt>Recipe SHA-256</dt><dd class="hash" data-receipt-recipe>—</dd>
-<dt>Frame SHA-256</dt><dd class="hash" data-receipt-frame>—</dd>
-</dl>
-<button class="btn btn-solid" type="button" data-action="download-receipt">Download receipt</button>
-</div>
-<section class="gf" aria-labelledby="gf-title">
-<p class="eyebrow" id="gf-title">F · Optical, poster and surreal</p>
-<div class="gf-grid">
-<figure class="gf-plate"><img data-src="./assets/showcases/f26-acidwave_liquid_chrome.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F26</b> Acidwave Liquid Mercury &amp; Rave Grid</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f27-kdesign_kinetic_bento.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F27</b> Seoul Kinetic Modular Poster</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f28-dreamscape_sunlit_portal.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F28</b> Sunlit Dreamscape Portal &amp; Cast Shadow</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f29-hyperbloom_fluted_halation.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F29</b> Hyperbloom Long-Exposure &amp; Fluted Glass</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f30-neoswiss_architectural_grid.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F30</b> Neo-Swiss Architectural Grid &amp; Swell-Line</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f31-vector_surrealism_totem.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F31</b> Crisp-Stroke Vector-Surrealism &amp; Escher Maze</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f32-spark_contour_mythic.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F32</b> Spark-Traced Mythic Contour &amp; Radial Shimmer</figcaption></figure>
-<figure class="gf-plate"><img data-src="./assets/showcases/f33-art_deco_gilded_sunburst.png?v=14" alt="" width="480" height="360" loading="lazy" decoding="async"><figcaption><b>F33</b> Art Deco Sunburst &amp; Gilded Brass Relief</figcaption></figure>
-</div>
-</section>
-</article>
+            <article class="win engine-card" data-engine-card>
+              <div class="win-bar bar-mag"><span>02_BLENDER_53.SYS</span><div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div></div>
+              <div class="win-body">
+                <h3>Live Blender 5.3 Bridge</h3>
+                <p>Pair Sakugra straight into Blender 5.3. Inspect active cameras, rigs, and collections, run Python <span class="code">bpy</span> recipes, shard renders, and stylize AOV passes with character-only masking.</p>
+                <dl class="engine-spec">
+                  <div><dt>VERBS</dt><dd>sakugra_blender · inspect_scene · exec_recipe</dd></div>
+                  <div><dt>PASSES</dt><dd>BASE TONE · NORMALS · DEPTH · CHAR MASK</dd></div>
+                </dl>
+                <div class="engine-cmd">sakugra_blender({ action: "stylize_aovs", characterOnly: true })</div>
+              </div>
+            </article>
 
-<article class="chapter" id="act-5" data-chapter="4">
-<p class="act-num" aria-hidden="true">V</p>
-<p class="eyebrow">Act V — 2-touchpoint Co-Director &amp; outputs</p>
-<h2>A web page, a sprite sheet, a film.</h2>
-<p>Pitch a shot. At Touchpoint 1, <span class="code">sakugra_create</span> routes your idea to a medium-native hero cartridge alongside a tool-native Wildcard Counter-Pitch; at Touchpoint 2, you perform or approve and export in <span class="code">CPU Bit-Exact</span> mode. One rig prints a page like this, an eight-angle sprite sheet or a 60fps film.</p>
-<figure class="act-plate"><div class="plate"><canvas data-act-plate="4" role="img" aria-label="Proof sheet of the three outputs: a web page, an eight-angle sprite sheet and a 60fps film strip"></canvas></div><figcaption>Fig. V — One rig, three outputs: web plate, sprite sheet, 60fps film.</figcaption></figure>
-<form class="pitch" data-pitch>
-<label for="pitch-text">Pitch a shot</label>
-<textarea id="pitch-text" rows="3" maxlength="280" placeholder="A paper crane unfurls into burin feathers across a riso sun">A paper crane unfurls into burin feathers across a riso sun</textarea>
-<button class="btn btn-solid" type="submit">See the plan</button>
-<div class="plan" data-plan aria-live="polite"></div>
-</form>
-<div class="mcp">
-<h3>Plug Sakugra into your agent</h3>
-<p>One command (Node.js 24+). Runs locally with an isolated real-time preview inside every chat thread.</p>
-<div class="tabs" role="tablist" aria-label="MCP setup">
-<button type="button" role="tab" id="tab-cursor" aria-controls="mcp-cursor" aria-selected="true" data-tab="cursor">JSON (MCP)</button>
-<button type="button" role="tab" id="tab-harness" aria-controls="mcp-harness" aria-selected="false" tabindex="-1" data-tab="harness">TOML (CLI)</button>
-</div>
-<div class="tabpanel" role="tabpanel" id="mcp-cursor" aria-labelledby="tab-cursor"><pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["--allow-git=all", "-y", "github:sakugra/sakugra"] } } }</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
-<div class="tabpanel" role="tabpanel" id="mcp-harness" aria-labelledby="tab-harness" hidden><pre><code>[mcp.sakugra]
+            <article class="win engine-card" data-engine-card>
+              <div class="win-bar bar-lime"><span>03_VFX_GRAPH.DLL</span><div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div></div>
+              <div class="win-body">
+                <h3>Chainable GPU VFX</h3>
+                <p>Compose arbitrary multi-pass shader chains: edge-directed Sobel ASCII, liquid chrome, MiniDV/VHS optics, cel lightning/slashes, voronoi shatters, and impact frames streamed as live pass peels.</p>
+                <dl class="engine-spec">
+                  <div><dt>VERBS</dt><dd>sakugra_vfx · PASS PEELS · AUTO-CRITIQUE</dd></div>
+                  <div><dt>TARGET</dt><dd>WGSL · WEBGL2 · MULTI-PASS GRAPH</dd></div>
+                </dl>
+                <div class="engine-cmd">sakugra_vfx({ passes: ["ascii_c11", "minidv_2000s", "cel_slash"] })</div>
+              </div>
+            </article>
+
+            <article class="win engine-card" data-engine-card>
+              <div class="win-bar bar-verm"><span>04_RIG_MOCAP.DRV</span><div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div></div>
+              <div class="win-body">
+                <h3>Rigs, Cloth &amp; Mocap</h3>
+                <p>Retarget webcam or phone hand/body motion capture onto 3D skeletons with 1-Euro smoothing, solve 6x7 Verlet cloth drapes, drive WAV envelope lip-sync, and export 8-direction sprite sheets.</p>
+                <dl class="engine-spec">
+                  <div><dt>VERBS</dt><dd>sakugra_rig · sakugra_import(mocap)</dd></div>
+                  <div><dt>SOLVER</dt><dd>18-BONE · 6x7 VERLET · 8-DIR SPRITES</dd></div>
+                </dl>
+                <div class="engine-cmd">sakugra_import({ kind: "mocap", clothSim: "verlet_6x7" })</div>
+              </div>
+            </article>
+
+            <article class="win engine-card" data-engine-card>
+              <div class="win-bar"><span>05_DSP_AUDIO.SYN</span><div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div></div>
+              <div class="win-body">
+                <h3>Deterministic Audio &amp; Vault</h3>
+                <p>Build beat-locked music and foley with phase-accumulator DSP synthesizers and 69 verified CC0 / studio-original vault assets, verified visually on Gate 9 acoustic sight plates. Zero generative audio.</p>
+                <dl class="engine-spec">
+                  <div><dt>VERBS</dt><dd>sakugra_audio · 69 VAULT ASSETS</dd></div>
+                  <div><dt>PROOF</dt><dd>GATE 9 SIGHT PLATE · 0 AI SAMPLES</dd></div>
+                </dl>
+                <div class="engine-cmd">sakugra_audio({ action: "compose", bpm: 133, gate9: true })</div>
+              </div>
+            </article>
+
+            <article class="win engine-card" data-engine-card>
+              <div class="win-bar bar-lime"><span>06_NLE_LIVE.MOV</span><div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div></div>
+              <div class="win-body">
+                <h3>Live Tab, Timeline &amp; C2PA</h3>
+                <p>Every chat thread opens its own isolated Live Preview tab with Take A/B wipes, contact sheets, and 12-frame micro-bursts before exporting animated MP4s, GLBs, and SHA-256 C2PA receipts.</p>
+                <dl class="engine-spec">
+                  <div><dt>VERBS</dt><dd>sakugra_viewer · sakugra_render · sakugra_export</dd></div>
+                  <div><dt>SEAL</dt><dd>C2PA V2.1 · BIT-EXACT SHA-256</dd></div>
+                </dl>
+                <div class="engine-cmd">sakugra_export({ format: "mp4", c2pa: true, exactCpuProof: true })</div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · INTERACTIVE "BREAK THE ENGINE" LIVE PLAYGROUND -->
+  <section id="lab" class="lab-sec wrap" aria-labelledby="lab-title">
+    <div class="sec-head">
+      <p class="eyebrow">03 · LIVE WEBGL2 &amp; MCP SANDBOX</p>
+      <h2 id="lab-title" class="chrome-text k-skew">BREAK THE ENGINE LIVE.</h2>
+      <p>Flip the rack channels to mutate this page's live WebGL2 liquid-chrome GPU backdrop right now, hold REDLINE for overdrive distortion, or dispatch a brief to watch the MCP tool pipeline respond.</p>
+    </div>
+
+    <div class="lab-grid">
+      <div class="win">
+        <div class="win-bar bar-verm">
+          <span>◈ GPU_VFX_PATCHBAY.SYS</span>
+          <div class="win-btns"><button type="button" class="win-dot dot-x" data-win-shake aria-label="Shake deck">×</button></div>
+        </div>
+        <div class="win-body">
+          <p class="rack-head"><span>ACTIVE SHADER BUS</span><span>SINGLE-PASS WEBGL2</span></p>
+          <div class="fx-rack" role="group" aria-label="Live GPU shader modes">
+            <button type="button" class="fx-key" data-vfx-mode="0" aria-pressed="true"><span class="fx-ch">CH.01</span><span class="fx-nm">LIQUID CHROME</span></button>
+            <button type="button" class="fx-key" data-vfx-mode="1" aria-pressed="false"><span class="fx-ch">CH.02</span><span class="fx-nm">PRISM SPLIT</span></button>
+            <button type="button" class="fx-key" data-vfx-mode="2" aria-pressed="false"><span class="fx-ch">CH.03</span><span class="fx-nm">SOBEL ASCII</span></button>
+            <button type="button" class="fx-key" data-vfx-mode="3" aria-pressed="false"><span class="fx-ch">CH.04</span><span class="fx-nm">CRT PHOSPHOR</span></button>
+            <button type="button" class="fx-key" data-vfx-mode="4" aria-pressed="false"><span class="fx-ch">CH.05</span><span class="fx-nm">SAKUGA IMPACT</span></button>
+            <button type="button" class="fx-key" data-vfx-mode="5" aria-pressed="false"><span class="fx-ch">CH.06</span><span class="fx-nm">GLASS SHATTER</span></button>
+          </div>
+          <div class="chaos-row">
+            <label for="chaos-slider">WARP GAIN</label>
+            <input id="chaos-slider" type="range" min="0" max="100" value="45" data-chaos-slider>
+            <span class="code" data-chaos-val>45%</span>
+          </div>
+          <button type="button" class="btn btn-redline redline-btn" data-redline-btn>HOLD TO REDLINE · 9999 RPM ▸</button>
+        </div>
+      </div>
+
+      <div class="win">
+        <div class="win-bar bar-lime">
+          <span>▸ AGENT_MCP_TERMINAL.SH</span>
+          <div class="win-btns"><button type="button" class="win-dot" data-win-shake aria-label="Shake terminal">_</button></div>
+        </div>
+        <div class="win-body">
+          <div class="term-presets" role="group" aria-label="Quick MCP briefs">
+            <span class="term-prompt">$ PRESET:</span>
+            <button type="button" class="term-cmd" data-prompt-pill="Cut a 9:16 midnight highway short with live GPU VFX + 133 BPM synth">midnight-9x16</button>
+            <span class="sep">/</span>
+            <button type="button" class="term-cmd" data-prompt-pill="Inspect my Blender 5.3 scene and stylize character AOV passes">blender-aovs</button>
+            <span class="sep">/</span>
+            <button type="button" class="term-cmd" data-prompt-pill="Retarget webcam hand mocap with Verlet cloth + WAV lip-sync sprites">mocap-cloth</button>
+            <span class="sep">/</span>
+            <button type="button" class="term-cmd" data-prompt-pill="Compose a 133 BPM deterministic synth track with Gate 9 sight plate">dsp-synth</button>
+          </div>
+          <form class="prompt-form" data-prompt-form>
+            <label class="sr-only" for="prompt-input">Describe a creative task</label>
+            <input id="prompt-input" type="text" maxlength="160" data-prompt-input value="Cut a 9:16 midnight highway short with live GPU VFX + 133 BPM synth" placeholder="Type any 3D, Blender, VFX, mocap or audio brief...">
+            <button type="submit" class="btn btn-chrome btn-sm">RUN MCP ▸</button>
+          </form>
+          <div class="term-box">
+            <pre class="term-out" data-term-out aria-live="polite"></pre>
+            <div class="term-status">
+              <span data-sim-hash>SHA-256: READY · 0 AI PIXELS</span>
+              <span>LOOPBACK · $0 CLOUD</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · REAL OUTPUT PROOF WALL (100% DETERMINISTIC SAKUGRA RENDERS) -->
+  <section id="proofs" class="proof-sec wrap" aria-labelledby="proofs-title">
+    <div class="sec-head">
+      <p class="eyebrow">04 · REAL ENGINE OUTPUTS</p>
+      <h2 id="proofs-title" class="chrome-text k-skew">ZERO STOCK. ZERO AI PIXELS.</h2>
+      <p>Every image on sakugra.com was rendered deterministically by Sakugra's own code and sealed in <a href="./assets/manifest.json">assets/manifest.json</a>. Click any plate to inspect its pipeline and SHA-256 receipt.</p>
+    </div>
+
+    <div class="proof-grid">
+      <article class="win proof-card" data-proof-item data-proof-title="3D Scene Engine + Perspective Grid" data-proof-pipe="sakugra_scene -> renderUnifiedScene -> sakugra_inspect -> sakugra_export">
+        <img class="proof-img" src="./assets/plates/proof-3d-scene.png" alt="Sakugra unified 3D perspective scene with metallic torus rings, pillars, particles, and glowing grid" width="880" height="550" loading="lazy" decoding="async">
+        <div class="proof-meta">
+          <h3>Unified 3D Scene Engine</h3>
+          <p>True-perspective 3D primitives, metallic shading, particle fields, and .OBJ/.GLB mesh import built straight from tool calls.</p>
+        </div>
+        <div class="win-serial"><span>PLT-01 · 3D PERSPECTIVE</span><b>AABB VERIFIED</b><span class="barcode" aria-hidden="true"></span></div>
+      </article>
+
+      <article class="win proof-card" data-proof-item data-proof-title="4-Pass Composable GPU VFX Graph" data-proof-pipe="renderChromeHeroPlate -> runVfxPassGraph(ascii_c11, volumetric_mist_beams, cel_lightning, sakuga_impact_frame)">
+        <img class="proof-img" src="./assets/plates/proof-vfx-graph.png" alt="Four-way diagonal VFX pass split showing liquid chrome 3D, edge-directed Sobel ASCII, cel lightning, and anime impact frame" width="880" height="550" loading="lazy" decoding="async">
+        <div class="proof-meta">
+          <h3>Composable Multi-Pass VFX</h3>
+          <p>One 3D source frame sliced live through Chrome, Sobel ASCII, cel lightning + volumetric beams, and high-contrast anime impact passes.</p>
+        </div>
+        <div class="win-serial"><span>PLT-02 · 4-PASS GRAPH</span><b>SOBEL + PRISM</b><span class="barcode" aria-hidden="true"></span></div>
+      </article>
+
+      <article class="win proof-card" data-proof-item data-proof-title="03:14 AM Wangan Speed Tunnel Cut" data-proof-pipe="sakugra_scene -> sakugra_vfx(volumetric_mist_beams) -> sakugra_export(mp4, c2pa)">
+        <img class="proof-img" src="./assets/plates/proof-midnight-cut.png" alt="Rain-slicked midnight Wangan highway tunnel with volumetric neon beams, cyan arches, and crimson speed trails" width="880" height="550" loading="lazy" decoding="async">
+        <div class="proof-meta">
+          <h3>60fps Cinema &amp; Timeline Cuts</h3>
+          <p>Full animated shorts with volumetric mist beams, wet neon reflections, synchronized DSP scores, and C2PA v2.1 manifests.</p>
+        </div>
+        <div class="win-serial"><span>PLT-03 · 60FPS CUT</span><b>C2PA SEALED</b><span class="barcode" aria-hidden="true"></span></div>
+      </article>
+
+      <article class="win proof-card" data-proof-item data-proof-title="3D Rig + Verlet Cloth + DSP Audio" data-proof-pipe="sakugra_rig + cloth-sim(6x7) + sakugra_audio(S0-S5) + Gate 9 sight plate">
+        <img class="proof-img" src="./assets/plates/proof-rig-audio.png" alt="Floating Y2K studio windows displaying an 18-bone 3D skeleton with Verlet cloth drape, DSP synth waveform, and Gate 9 acoustic bars" width="880" height="550" loading="lazy" decoding="async">
+        <div class="proof-meta">
+          <h3>Rigs, Verlet Cloth &amp; DSP Audio</h3>
+          <p>Markerless webcam mocap, 6x7 cloth physics, phase-accumulator synthesis, and acoustic sight-plate QA in one workspace.</p>
+        </div>
+        <div class="win-serial"><span>PLT-04 · RIG + SYNTH</span><b>GATE 9 PASS</b><span class="barcode" aria-hidden="true"></span></div>
+      </article>
+    </div>
+
+    <div class="mini-strip" aria-label="Additional optical and shader passes">
+      <button type="button" class="mini-tile" data-proof-item data-proof-title="Liquid Mercury Shader Pass" data-proof-pipe="sakugra_vfx / F26 mercury kernel"><img src="./assets/showcases/f26-acidwave_liquid_chrome.png" alt="Liquid mercury reflection shader pass" width="400" height="300" loading="lazy" decoding="async"><span>Liquid Mercury</span></button>
+      <button type="button" class="mini-tile" data-proof-item data-proof-title="Edge-Directed Sobel ASCII Pass" data-proof-pipe="sakugra_vfx / C11 sobel_ascii"><img src="./assets/showcases/c11-sobel_ascii.png" alt="Edge-directed Sobel ASCII shader pass" width="400" height="300" loading="lazy" decoding="async"><span>Sobel ASCII</span></button>
+      <button type="button" class="mini-tile" data-proof-item data-proof-title="Raymarched PBR Volumetrics" data-proof-pipe="sakugra_vfx / D16 raymarched_pbr_noir"><img src="./assets/showcases/d16-raymarched_pbr_noir.png" alt="Raymarched PBR volumetric shader pass" width="400" height="300" loading="lazy" decoding="async"><span>Raymarch PBR</span></button>
+      <button type="button" class="mini-tile" data-proof-item data-proof-title="Fluted Glass &amp; Hyperbloom Pass" data-proof-pipe="sakugra_vfx / F29 hyperbloom_fluted_halation"><img src="./assets/showcases/f29-hyperbloom_fluted_halation.png" alt="Fluted glass chromatic halation pass" width="400" height="300" loading="lazy" decoding="async"><span>Fluted Bloom</span></button>
+      <button type="button" class="mini-tile" data-proof-item data-proof-title="4-Pass Technical X-Ray Peel" data-proof-pipe="sakugra_vfx / C15 technical_xray_4pass"><img src="./assets/showcases/c15-technical_xray_4pass.png" alt="Technical 4-pass X-ray AOV split" width="400" height="300" loading="lazy" decoding="async"><span>4-Pass X-Ray</span></button>
+      <button type="button" class="mini-tile" data-proof-item data-proof-title="Point-Cloud 2.5D Torch Relight" data-proof-pipe="sakugra_vfx / E25 pointcloud_depth_relight"><img src="./assets/showcases/e25-pointcloud_depth_relight.png" alt="Point-cloud depth relighting pass" width="400" height="300" loading="lazy" decoding="async"><span>Point-Cloud 3D</span></button>
+    </div>
+  </section>
+
+  <!-- 05 · ONE-COMMAND INSTALL + GPLv3 OPEN SOURCE -->
+  <section id="install" class="install-sec wrap" aria-labelledby="install-title">
+    <div class="sec-head">
+      <p class="eyebrow">05 · INSTALL &amp; GNU GPLV3</p>
+      <h2 id="install-title" class="chrome-text k-skew">FREE. OPEN SOURCE. ZERO LOCK-IN.</h2>
+      <p>Sakugra ships as one unified GNU GPLv3 repository with zero accounts, zero locked tiers, and 100% ownership of everything you render. All you need is Node.js 24+.</p>
+    </div>
+
+    <div class="install-grid">
+      <div class="win">
+        <div class="win-bar">
+          <span>◈ INSTALL_SAKUGRA_MCP.CFG</span>
+          <div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div>
+        </div>
+        <div class="win-body">
+          <div class="os-tabs" role="tablist" aria-label="Install methods">
+            <button type="button" role="tab" class="os-tab" data-install-tab="json" aria-selected="true" aria-pressed="true">JSON (MCP)</button>
+            <button type="button" role="tab" class="os-tab" data-install-tab="toml" aria-selected="false" aria-pressed="false">TOML (CLI)</button>
+            <button type="button" role="tab" class="os-tab" data-install-tab="blender" aria-selected="false" aria-pressed="false">Blender 5.3</button>
+            <button type="button" role="tab" class="os-tab" data-install-tab="source" aria-selected="false" aria-pressed="false">Full Source</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" data-install-panel="json">
+<pre><code>{ <i>"mcpServers"</i>: { <i>"sakugra"</i>: { <i>"command"</i>: "npx", <i>"args"</i>: ["--allow-git=all", "-y", "github:sakugra/sakugra"] } } }</code></pre>
+            <button type="button" class="btn btn-chrome btn-sm" data-copy-btn>Copy JSON Config</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" data-install-panel="toml" hidden>
+<pre><code>[mcp.sakugra]
 <i>command</i> = "npx"
-<i>args</i> = ["--allow-git=all", "-y", "github:sakugra/sakugra"]</code></pre><button class="btn btn-line" type="button" data-copy>Copy</button></div>
-</div>
-</article>
-</div>
-</div>
-</section>
+<i>args</i> = ["--allow-git=all", "-y", "github:sakugra/sakugra"]</code></pre>
+            <button type="button" class="btn btn-chrome btn-sm" data-copy-btn>Copy TOML Config</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" data-install-panel="blender" hidden>
+<pre><code>git clone https://github.com/sakugra/sakugra.git
+cd sakugra &amp;&amp; pnpm install --frozen-lockfile
+node packages/studio-app/src/cli.ts install-blender-addon</code></pre>
+            <button type="button" class="btn btn-chrome btn-sm" data-copy-btn>Copy Blender Setup</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" data-install-panel="source" hidden>
+<pre><code>pnpm dlx https://github.com/sakugra/sakugra/releases/latest/download/sakugra-mcp.tgz
+# Or run the local web studio &amp; health doctor:
+node packages/studio-app/src/cli.ts doctor</code></pre>
+            <button type="button" class="btn btn-chrome btn-sm" data-copy-btn>Copy CLI Command</button>
+          </div>
+        </div>
+      </div>
 
-<section id="get" class="pricing wrap" aria-labelledby="get-title">
-<p class="eyebrow">Open source</p>
-<h2 id="get-title">Get Sakugra</h2>
-<p class="lead">Sakugra is one GPLv3 open source project: all 33 style cartridges, 7 sonic cartridges and the Zero-AI Vault, with no account and no key. Spot a rough edge? The Feedback button reaches us directly.</p>
-<div class="plan-cta">
-<a class="btn btn-primary" href="https://github.com/sakugra/sakugra" rel="noopener">Get Sakugra on GitHub</a>
-<a class="btn btn-line" href="./download.html#blender">Install the Blender 5.3 Live Co-Work add-on</a>
-<a class="btn btn-text" href="https://www.patreon.com/Sakugra" rel="noopener" data-support-link>Support on Patreon (optional)</a>
-<p class="policy">
-<a class="btn btn-text" href="./legal.html#terms">License</a>
-<a class="btn btn-text" href="./legal.html#privacy">Privacy</a>
-</p>
-<p class="dl-link"><a href="./download.html">Setup guide, MCP config &amp; Blender 5.3 add-on <span aria-hidden="true">→</span></a></p>
-</div>
-</section>
+      <div class="win">
+        <div class="win-bar bar-mag">
+          <span>★ OPEN_SOURCE_LICENSE.NFO</span>
+          <div class="win-btns"><span class="win-dot">_</span><span class="win-dot dot-x">×</span></div>
+        </div>
+        <div class="win-body">
+          <p class="eyebrow">YOUR OUTPUTS STAY 100% YOURS</p>
+          <p>The software is free under GNU GPLv3. Every render, rig, sprite sheet, shader, song, and video you create with Sakugra belongs 100% to you with zero royalties and zero attribution required.</p>
+          <div class="install-links">
+            <a class="btn btn-chrome" href="https://github.com/sakugra/sakugra" rel="noopener">Get Sakugra on GitHub ↗</a>
+            <a class="btn btn-ghost" href="./download.html">Full Setup &amp; Blender Guide</a>
+            <a class="btn btn-ghost" href="https://www.patreon.com/Sakugra" rel="noopener" data-support-link>Support on Patreon (Optional)</a>
+            <a class="btn btn-ghost btn-sm" href="mailto:sakugrahelp@gmail.com" data-feedback-open>Send Feedback</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="foot">
-<div class="wrap">
-<svg class="foot-seal" aria-hidden="true"><use href="#mark"/></svg>
-<p class="foot-line">Printed with 0 AI-generated pixels. Every plate on this page was cut by code you can read.</p>
-<ul class="foot-links">
-<li><a href="./download.html">Setup &amp; MCP guide</a></li>
-<li><a href="./legal.html">Terms, privacy &amp; licenses</a></li>
-<li><a href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a></li>
-<li><a href="https://github.com/sakugra/sakugra" rel="noopener">Source on GitHub (GPLv3)</a></li>
-<li><a href="mailto:sakugrahelp@gmail.com">sakugrahelp@gmail.com</a></li>
-</ul>
-<p class="foot-copy">© 2026 Sakugra. Sakugra™ and Sakugra Atelier™ are trademarks of Sakugra.</p>
-</div>
+  <div class="wrap foot-in">
+    <svg class="foot-seal" aria-hidden="true"><use href="#mark"/></svg>
+    <p>Rendered with 0 AI-generated pixels. Every plate on this site is deterministic code verified in <a href="./assets/manifest.json">manifest.json</a>.</p>
+    <ul class="foot-links">
+      <li><a href="./download.html">Setup &amp; Blender 5.3</a></li>
+      <li><a href="./legal.html">Terms, Privacy &amp; GPLv3</a></li>
+      <li><a href="mailto:sakugrahelp@gmail.com" data-feedback-open>Feedback</a></li>
+      <li><a href="https://github.com/sakugra/sakugra" rel="noopener">GitHub (GPLv3)</a></li>
+      <li><a href="mailto:sakugrahelp@gmail.com">sakugrahelp@gmail.com</a></li>
+    </ul>
+    <p class="foot-copy">© 2026 Sakugra. Sakugra™ and Sakugra Atelier™ are trademarks of Sakugra.</p>
+  </div>
 </footer>
+</div>
+
+<!-- DESKTOP VERTICAL Y2K TELEMETRY HUD RAILS -->
+<div class="hud-rail hud-rail-l" aria-hidden="true">
+  <span class="hud-rail-txt" data-rail-y>Y:00000</span>
+  <div class="hud-rail-track"><div class="hud-rail-fill" data-rail-fill></div></div>
+  <svg class="hud-star" data-rail-star viewBox="0 0 24 24"><path d="M12 1L14.5 9.5L23 12L14.5 14.5L12 23L9.5 14.5L1 12L9.5 9.5Z" fill="currentColor"/></svg>
+</div>
+<div class="hud-rail hud-rail-r" aria-hidden="true">
+  <span class="hud-rail-txt">SAKUGRA // V4.0</span>
+  <span class="hud-rail-txt" data-rail-pct>000%</span>
+</div>
+
+<!-- FIXED RACING TELEMETRY & ANALOG SVG RPM TACHOMETER DOCK -->
+<aside class="rpm-dock" aria-label="Scroll telemetry, sound, and motion control">
+  <div class="rpm-top">
+    <svg class="rpm-dial" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="26" r="19" fill="#070a18" stroke="#455d94" stroke-width="2"/>
+      <path d="M9 36 A18 18 0 1 1 39 36" fill="none" stroke="#00f0ff" stroke-width="2.5" stroke-dasharray="3 3"/>
+      <path d="M35 12 A18 18 0 0 1 39 36" fill="none" stroke="#ff2d20" stroke-width="3"/>
+      <line class="rpm-needle" data-rpm-needle x1="24" y1="26" x2="24" y2="10" stroke="#ff2d20" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="24" cy="26" r="3.2" fill="#f4f8ff"/>
+    </svg>
+    <span class="rpm-gear" data-rpm-gear>1</span>
+    <div class="rpm-readout">
+      <div>RPM <b data-rpm-num>0850</b></div>
+      <div data-rpm-mod>HERO // CHROME</div>
+    </div>
+    <div class="rpm-btns">
+      <button type="button" class="rpm-chill" data-chill-toggle aria-pressed="false">OVERDRIVE</button>
+      <button type="button" class="rpm-chill" data-sfx-toggle aria-pressed="false">SFX: OFF</button>
+    </div>
+  </div>
+  <div class="rpm-leds" aria-hidden="true">
+    <span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span>
+    <span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span><span class="rpm-led" data-rpm-led></span>
+  </div>
+  <div class="rpm-bar-track" aria-hidden="true"><div class="rpm-bar-fill" data-rpm-fill></div></div>
+  <div class="rpm-foot"><b data-rpm-perf>60FPS · 0.4MS</b><span>0 AI PIXELS</span></div>
+</aside>
+
+<!-- PROOF PLATE & SHA-256 RECEIPT INSPECTOR MODAL -->
+<dialog class="proof-dlg" data-proof-dlg aria-labelledby="proof-dlg-title">
+  <div class="win-bar">
+    <span id="proof-dlg-title" data-proof-dlg-title>PROVENANCE RECEIPT</span>
+    <div class="win-btns"><button type="button" class="win-dot dot-x" data-proof-dlg-close aria-label="Close">×</button></div>
+  </div>
+  <div class="proof-dlg-body">
+    <img data-proof-dlg-img src="./assets/plates/chrome-hero.png" alt="">
+    <pre data-proof-dlg-json></pre>
+  </div>
+</dialog>
 </body>
 </html>

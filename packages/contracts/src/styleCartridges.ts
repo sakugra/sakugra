@@ -450,13 +450,13 @@ export const STYLE_CARTRIDGES: readonly StyleCartridgeSpec[] = [
 
 /** Pre-rename ids (saved scenes, MCP calls, receipts) -> trademark-clean canonical ids. */
 export const LEGACY_STYLE_CARTRIDGE_ID_ALIASES = {
-  obra_dinn_stipple: 'maritime_1bit_stipple',
+  maritime_1bit_legacy: 'maritime_1bit_stipple',
   ps1_affine_wobble: 'affine_vertex_wobble',
 } as const;
 
 /** Pre-rename kernel names -> canonical kernels; `evalStyleCartridgePixel` accepts both. */
 export const LEGACY_STYLE_KERNEL_ALIASES = {
-  obra_cluster_1bit: 'maritime_cluster_1bit',
+  maritime_cluster_legacy: 'maritime_cluster_1bit',
   ps1_rgb555_dither: 'affine_rgb555_dither',
 } as const;
 

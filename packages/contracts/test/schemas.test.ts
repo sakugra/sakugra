@@ -214,7 +214,7 @@ describe('every contract schema accepts its fixture and rejects violations', () 
     expect([...undir.values()].filter((n) => n > 2).length).toBe(0);
 
     ok(c.LookSpec, { ...fx.look, style: 'dore_woodcut' });
-    ok(c.LookSpec, { ...fx.look, style: 'obra_dinn' });
+    ok(c.LookSpec, { ...fx.look, style: 'maritime_stipple' });
     ok(c.WeaponSpec, { ...fx.weapon, halo: { ...fx.weapon.halo!, tail_orb_radius_m: 0.055, star_spikes: 6 } });
     ok(c.ExportTelemetry, {
       ...fx.telemetry,
