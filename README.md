@@ -1,6 +1,10 @@
-# Sakugra Atelier
+# Sakugra
 
-Sakugra Atelier is a local, open-source, deterministic Zero-AI creative engine built for real-time in-chat MCP co-direction, LLM-native 3D/2D scene authoring (`sakugra_scene`, `sakugra_eval`, `sakugra_inspect`, `sakugra_render`, `sakugra_audio`), and Blender 5.3 Live Co-Work. One GNU GPLv3 codebase ships all 33 Style Cartridges (full CPU + WebGL2 parity), 7 Sonic Cartridges, deterministic GPU/CPU VFX passes, SHA-256 Zero-AI provenance receipts, and C2PA Content Credentials.
+**[Website (`sakugra.com`)](https://sakugra.com)** · **[Support on Patreon](https://www.patreon.com/Sakugra)** · **[YouTube (`@Sakugra`)](https://www.youtube.com/@Sakugra)** · **[Latest Release (`v4.0.0`)](https://github.com/sakugra/sakugra/releases/latest)**
+
+**A real creative studio built for AI agents. Zero AI-generated pixels.**
+
+Sakugra is a free, open-source (**GNU GPLv3**) deterministic creative studio that your AI agent directly interfaces with over MCP: original 3D and 2D scenes (`sakugra_scene`), sandboxed 60fps code animation (`sakugra_eval`), live Blender 5.3 co-work (`sakugra_blender`), chainable GPU VFX shaders (`sakugra_vfx`), 18-bone rigs with Verlet cloth and webcam mocap (`sakugra_rig`), deterministic phase-accumulator DSP audio (`sakugra_audio`), isolated per-thread live preview (`sakugra_viewer`), and animated MP4 + SHA-256 C2PA exports (`sakugra_export`).
 
 ## Option 1: One-Line MCP Server (Zero Clone)
 
@@ -45,15 +49,20 @@ node packages/studio-app/src/cli.ts install-blender-addon
 ```
 
 1. Open the local studio URL printed in the terminal (`http://127.0.0.1:5185/`).
-2. In Blender 5.3, verify the **Sakugra Live Co-Work** add-on is enabled (or install `sakugra-blender-bridge.zip` from GitHub Releases).
+2. In Blender 5.3, verify the **Sakugra Live Co-Work** add-on is enabled (or install `sakugra-blender-bridge.zip` from [GitHub Releases](https://github.com/sakugra/sakugra/releases/latest)).
 3. In the 3D Viewport, press **N**, open the **Sakugra** panel, and toggle live sync to stream poses, cameras, and beat markers beside Atelier.
 
 ## Sound and Picture
 
-Pair CC0 symphony samples with foley recorded for individual gestures. For Gate 9 acoustic QA, inspect `acoustic_sight_plate.png` against the picture (at least 8 LU loudness range, true peak no higher than -1 dBTP, mono sub, wide air).
+Pair CC0 symphony samples and deterministic phase-accumulator synths with foley recorded for individual gestures. For Gate 9 acoustic QA, inspect `acoustic_sight_plate.png` against the picture (at least 8 LU loudness range, true peak no higher than -1 dBTP, mono sub, wide air).
 
 Read [ARTIST_OUTPUT_NOTE.md](ARTIST_OUTPUT_NOTE.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Support on Patreon
+## Support & Community
 
-[Support Sakugra on Patreon](https://www.patreon.com/Sakugra) to help fund development. Every cartridge and feature is free and open under GPLv3 without a membership.
+Every tool, engine, shader, and feature in Sakugra stays free and open source under **GNU GPLv3** with zero locked tiers and 100% output ownership.
+
+- **Patreon (Optional Support):** [patreon.com/Sakugra](https://www.patreon.com/Sakugra) (fund ongoing engine development, behind-the-scenes breakdowns, and open CC0 vault packs).
+- **Website & Interactive Sandbox:** [sakugra.com](https://sakugra.com)
+- **YouTube Showcases & Breakdowns:** [youtube.com/@Sakugra](https://www.youtube.com/@Sakugra)
+- **Support & Feedback:** `sakugrahelp@gmail.com`

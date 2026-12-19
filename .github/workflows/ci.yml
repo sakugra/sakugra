@@ -41,7 +41,8 @@ jobs:
             if (r.error || r.status !== 0) { console.error(r.stderr); process.exit(1); }
             const lines = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
             if (lines.length < 3) throw new Error("expected 3 JSON-RPC replies");
-            if (lines[0].result.serverInfo.version !== "3.0.0") throw new Error("unexpected version");
+            const expectedVer = JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).version;
+            if (lines[0].result.serverInfo.version !== expectedVer) throw new Error("unexpected version: " + lines[0].result.serverInfo.version + " !== " + expectedVer);
             if (!lines[2].result.contents[0].text.includes("sakugra_app_watch")) throw new Error("missing live preview client");
             console.log("standalone MCP smoke OK:", lines[0].result.serverInfo);
           '
