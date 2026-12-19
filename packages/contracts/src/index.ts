@@ -34,3 +34,4 @@ export * from './music/index.ts';
 export * from './film.ts';
 export * from './filmAlchemy.ts';
 export * from './filmStage.ts';
+export * from './cinemaSequence.ts';

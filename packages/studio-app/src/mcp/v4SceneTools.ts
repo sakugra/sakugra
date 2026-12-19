@@ -49,6 +49,20 @@ import {
   okWithImages,
   safeWorkspaceFile,
 } from './v4RenderInspectAudio.ts';
+import {
+  SEQUENCE_AUDIO_ACTIONS,
+  SEQUENCE_AUDIO_SCHEMA_PROPS,
+  SEQUENCE_RENDER_ACTIONS,
+  SEQUENCE_RENDER_SCHEMA_PROPS,
+  SEQUENCE_SCENE_ACTIONS,
+  SEQUENCE_SCENE_SCHEMA_PROPS,
+  handleSequenceAudioAction,
+  handleSequenceRenderAction,
+  handleSequenceSceneAction,
+  isSequenceAudioAction,
+  isSequenceRenderAction,
+  isSequenceSceneAction,
+} from './v4SequenceHandlers.ts';
 
 const sidProp = { type: 'string', maxLength: 64, description: 'Per-thread sessionId matching the open sakugra_viewer tab.' } as const;
 
@@ -79,7 +93,7 @@ export const V4_LLM_MCP_TOOLS = [
       properties: {
         action: {
           type: 'string',
-          enum: ['create', 'get', 'patch', 'add_node', 'update_node', 'remove_node', 'set_camera', 'set_lights', 'set_style', 'fork_take', 'switch_take', 'undo', 'import_asset', 'export_asset', 'list_assets'],
+          enum: ['create', 'get', 'patch', 'add_node', 'update_node', 'remove_node', 'set_camera', 'set_lights', 'set_style', 'fork_take', 'switch_take', 'undo', 'import_asset', 'export_asset', 'list_assets', ...SEQUENCE_SCENE_ACTIONS],
         },
         scene: { type: 'object', description: 'Full or partial UnifiedSceneDoc (call sakugra_catalog { action: "schema", topic: "scene" } for exact schema).' },
         node: { type: 'object', description: 'UnifiedSceneNode for add_node or update_node.' },
@@ -95,6 +109,7 @@ export const V4_LLM_MCP_TOOLS = [
         sdfRecipe: { type: 'object', description: 'SdfPropRecipe for assetKind="sdf_prop" (persisted & placeable via mesh_asset node!).' },
         exportFormat: { type: 'string', enum: ['glb', 'obj'], description: 'Geometry format for export_asset.' },
         renderPreview: { type: 'boolean', description: 'Render & stream updated frame immediately (default true on visual edits).' },
+        ...SEQUENCE_SCENE_SCHEMA_PROPS,
         sessionId: sidProp,
       },
       required: ['action'],
@@ -128,7 +143,7 @@ export const V4_LLM_MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['still', 'contact_sheet', 'microburst', 'pass_peel', 'ab_wipe', 'film_frame'] },
+        action: { type: 'string', enum: ['still', 'contact_sheet', 'microburst', 'pass_peel', 'ab_wipe', 'film_frame', ...SEQUENCE_RENDER_ACTIONS] },
         frame: { type: 'integer', minimum: 0 },
         frames: { type: 'array', items: { type: 'integer' }, description: 'Explicit frame indices for contact_sheet.' },
         count: { type: 'integer', minimum: 2, maximum: 12, description: 'Number of frames for contact_sheet (default 6) or microburst (default 12).' },
@@ -137,6 +152,7 @@ export const V4_LLM_MCP_TOOLS = [
         width: { type: 'integer', minimum: 64, maximum: 1920 },
         height: { type: 'integer', minimum: 64, maximum: 1920 },
         filmDoc: { type: 'object', description: 'Optional FilmDoc for action="film_frame".' },
+        ...SEQUENCE_RENDER_SCHEMA_PROPS,
         sessionId: sidProp,
       },
       required: ['action'],
@@ -164,7 +180,7 @@ export const V4_LLM_MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['compose', 'arrange', 'render', 'gate9_plate', 'pull_sheet', 'soundfont_render'] },
+        action: { type: 'string', enum: ['compose', 'arrange', 'render', 'gate9_plate', 'pull_sheet', 'soundfont_render', ...SEQUENCE_AUDIO_ACTIONS] },
         arc: { type: 'string' },
         mood: { type: 'string', enum: ['classic', 'somber', 'aggressive'] },
         sonicCartridge: { type: 'string' },
@@ -179,6 +195,7 @@ export const V4_LLM_MCP_TOOLS = [
         bpm: { type: 'number', minimum: 40, maximum: 240 },
         program: { type: 'integer', minimum: 0, maximum: 127 },
         outPath: { type: 'string' },
+        ...SEQUENCE_AUDIO_SCHEMA_PROPS,
         sessionId: sidProp,
       },
       required: ['action'],
@@ -313,6 +330,7 @@ export async function handleV4LlmTool(
 
   if (name === 'sakugra_scene') {
     const action = String(args.action ?? 'get');
+    if (isSequenceSceneAction(action)) return await handleSequenceSceneAction(session, action, args);
     session.sceneAssets ??= new Map();
     session.sceneTakes ??= {};
 
@@ -556,8 +574,14 @@ export async function handleV4LlmTool(
     );
   }
 
-  if (name === 'sakugra_render') return await handleV4RenderTool(session, args);
+  if (name === 'sakugra_render') {
+    const action = String(args.action ?? 'still');
+    return isSequenceRenderAction(action) ? await handleSequenceRenderAction(session, action, args) : await handleV4RenderTool(session, args);
+  }
   if (name === 'sakugra_inspect') return await handleV4InspectTool(session, args);
-  if (name === 'sakugra_audio') return await handleV4AudioTool(session, args, ctx);
+  if (name === 'sakugra_audio') {
+    const action = String(args.action ?? 'compose');
+    return isSequenceAudioAction(action) ? await handleSequenceAudioAction(session, args, ctx) : await handleV4AudioTool(session, args, ctx);
+  }
   return makeError(`Unknown v4 tool "${name}"`);
 }

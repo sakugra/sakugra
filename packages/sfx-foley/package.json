@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
+    "./cinema-sequence": "./src/cinemaSequenceAudio.ts",
     "./soundfont": "./src/music/soundfontBridge.ts"
   },
   "dependencies": {

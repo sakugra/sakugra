@@ -5,7 +5,11 @@
  * so multiple parallel chat threads and attached Live Viewer tabs stay completely isolated.
  * Includes an optional `music` slot reserved for future per-thread score/audio state.
  */
-import type { FilmDoc } from '@sakugra/contracts';
+import type {
+  CinemaAudioSignalEnvelope,
+  CinemaSequenceDoc,
+  FilmDoc,
+} from '@sakugra/contracts';
 import type { UnifiedMeshAssetData, UnifiedSceneDoc, UnifiedSceneInspection } from '@sakugra/pixel-renderer';
 import { createDirectorStateStore } from './server/directorStateApi.ts';
 
@@ -45,6 +49,16 @@ export interface HumanSession {
   evalScript?: { readonly code: string; readonly sha256: string; readonly seed: number; readonly hasBuildFrame: boolean };
   /** Most recent spatial telemetry inspection result. */
   lastInspection?: UnifiedSceneInspection;
+  /** Persistent v4.1 Multi-Shot Cinema Sequence Document (`sakugra.cinema-seq/1`). */
+  cinemaSequence?: CinemaSequenceDoc;
+  /** Compiled deterministic audio artifacts and per-frame signal coupling envelopes for `cinemaSequence`. */
+  cinemaSequenceAudio?: {
+    readonly wavPath?: string;
+    readonly sightPlatePath?: string;
+    readonly pcmSha256?: string;
+    readonly gate9Pass?: boolean;
+    readonly envelopes?: CinemaAudioSignalEnvelope;
+  };
 }
 
 export const DEFAULT_SESSION_ID = 'default';

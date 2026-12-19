@@ -9,6 +9,7 @@
  */
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { wirePadAndMusic } from './liveClientPadAndMusic.ts';
+import { wireCinemaTimelineDock, type CinemaTimelineDockHandle } from './liveClientTimeline.ts';
 
 interface CartInfo {
   id: string;
@@ -95,6 +96,8 @@ const FREE_CORE_IDS = new Set(['dore_engraving', 'maritime_1bit_stipple', 'sobel
 const mediaCache = new Map<string, { mimeType: string; dataUrl: string; label: string; sha256: string; passName?: string }>();
 const passMap = new Map<string, MediaMeta>();
 const feedEvents: LiveEvent[] = [];
+const isAuxPass = (p?: string): boolean => p === 'audio_preview' || p === 'cinema_timeline';
+let tlDock: CinemaTimelineDockHandle | null = null;
 
 const PASS_LABELS: Record<string, string> = {
   take_a: 'Take A',
@@ -107,11 +110,11 @@ const PASS_LABELS: Record<string, string> = {
   c2_arc_qa: 'C2 Arc QA',
   beauty: 'Beauty',
   base_tone: 'Base Tone',
-  normal: 'Normal',
+  normal: 'Normals', shadow: 'Shadow', print: 'Print', clay: 'Clay',
   depth: 'Depth',
   char_mask: 'Char Mask',
   fx_mask: 'FX Mask',
-  sight_plate: 'Gate 9 Sight',
+  sight_plate: 'Gate 9 Sight', gate9_plate: 'Gate 9 Sight',
   video_mp4: 'Video MP4',
   audio_preview: 'Audio WAV',
 };
@@ -141,6 +144,7 @@ async function callTool(name: string, args: Record<string, unknown> = {}): Promi
     const res = await app.callServerTool({ name, arguments: args });
     const structured = ((res as { structuredContent?: Record<string, unknown> }).structuredContent ?? {}) as Record<string, unknown>;
     const content = Array.isArray(res.content) ? res.content : [];
+    if (!res.isError) tlDock?.ingestToolResult(structured, content);
     return { ok: !res.isError, structured, content, isError: Boolean(res.isError) };
   } catch (err) {
     return { ok: false, structured: { error: err instanceof Error ? err.message : String(err) }, content: [], isError: true };
@@ -234,7 +238,7 @@ async function loadMedia(mediaId: string): Promise<{ mimeType: string; dataUrl: 
 function renderPassBar(): void {
   const bar = $('lv-pass-bar');
   if (!bar) return;
-  const entries = [...passMap.entries()];
+  const entries = [...passMap.entries()].filter(([pass]) => pass !== 'cinema_timeline');
   bar.hidden = entries.length === 0;
   bar.innerHTML = entries
     .map(([pass, meta]) => `<button type="button" class="chip sm" data-pass="${esc(pass)}" aria-pressed="${pass === activePass}">${esc(PASS_LABELS[pass] ?? pass)} (${Math.round(meta.bytesLength / 1024)} KB)</button>`)
@@ -396,12 +400,12 @@ async function applySnapshot(snap: Record<string, unknown>, preferPass?: string)
     const p = m.passName || 'final';
     const prev = passMap.get(p);
     passMap.set(p, m);
-    if (p !== 'audio_preview' && (!prev || prev.mediaId !== m.mediaId)) {
+    if (!isAuxPass(p) && (!prev || prev.mediaId !== m.mediaId)) {
       lastChangedPass = p;
     }
   }
   if (!newestPass && lastChangedPass) newestPass = lastChangedPass;
-  renderPassBar();
+  renderPassBar(); tlDock?.ingestToolResult(snap); tlDock?.syncMediaCatalog(passMap);
 
   // Auto-load audio preview if newly present
   if (passMap.has('audio_preview')) {
@@ -410,7 +414,7 @@ async function applySnapshot(snap: Record<string, unknown>, preferPass?: string)
   }
 
   const targetPass = newestPass || (passMap.has(activePass) ? activePass : passMap.has('final') ? 'final' : passMap.has('video_mp4') ? 'video_mp4' : passMap.has('take_a') ? 'take_a' : passMap.keys().next().value);
-  if (targetPass && targetPass !== 'audio_preview') {
+  if (targetPass && !isAuxPass(targetPass)) {
     await displayPass(targetPass);
   }
 }
@@ -427,7 +431,7 @@ async function watchLoop(): Promise<void> {
       const evs = Array.isArray(s.events) ? (s.events as LiveEvent[]) : [];
       if (evs.length > 0) {
         appendFeed(evs);
-    const latestMediaEv = [...evs].reverse().find((e) => e.passName && e.passName !== 'audio_preview');
+    const latestMediaEv = [...evs].reverse().find((e) => e.passName && !isAuxPass(e.passName));
     if (s.snapshot && typeof s.snapshot === 'object') {
       await applySnapshot(s.snapshot as Record<string, unknown>, latestMediaEv?.passName);
     }
@@ -566,9 +570,7 @@ function wireDom(): void {
     lockedSessionId = fresh;
     currentSessionId = fresh;
     lastSeq = 0;
-    passMap.clear();
-    feedEvents.length = 0;
-    renderPassBar();
+    passMap.clear(); feedEvents.length = 0; tlDock?.reset(); renderPassBar();
     const feed = $('lv-feed'); if (feed) feed.innerHTML = '';
     const empty = $('lv-empty'); if (empty) empty.hidden = false;
     const imgA = $('lv-img-a'); if (imgA) imgA.hidden = true;
@@ -583,9 +585,7 @@ function wireDom(): void {
     lockedSessionId = next;
     currentSessionId = next;
     lastSeq = 0;
-    passMap.clear();
-    feedEvents.length = 0;
-    updateThreadHeader();
+    passMap.clear(); feedEvents.length = 0; tlDock?.reset(); updateThreadHeader();
     const res = await callTool('sakugra_app_watch', { sessionId: currentSessionId, sinceSeq: 0, waitMs: 0 });
     if (res.ok && res.structured.snapshot) {
       if (Array.isArray(res.structured.events)) appendFeed(res.structured.events as LiveEvent[]);
@@ -633,6 +633,8 @@ function wireDom(): void {
     syncContextToModel,
     getSessionId: () => currentSessionId,
   });
+
+  tlDock = wireCinemaTimelineDock({ $, callTool, loadMedia, displayPass, setLiveBanner, setStatus, syncContextToModel, getSessionId: () => currentSessionId, getPassMedia: (p) => passMap.get(p), setSplitMode: (on) => { splitMode = on; $('lv-split-btn')?.setAttribute('aria-pressed', String(on)); } });
 
   document.querySelectorAll('#lv-wf [data-wf]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -848,6 +850,7 @@ function registerHostHandlers(): void {
       }
     }
     setLiveBanner(result?.isError ? 'error' : 'idle', result?.isError ? 'TOOL ERROR' : 'LIVE · READY');
+    if (!result?.isError) tlDock?.ingestToolResult(s, Array.isArray(result?.content) ? result.content : []);
     void callTool('sakugra_app_watch', { sessionId: currentSessionId, sinceSeq: lastSeq, waitMs: 0 }).then((r) => {
       if (!r.ok) return;
       if (typeof r.structured.latestSeq === 'number' && r.structured.latestSeq > lastSeq) lastSeq = r.structured.latestSeq;
@@ -876,6 +879,7 @@ async function boot(): Promise<void> {
       const m = ev.data as { method?: string; params?: { structuredContent?: Record<string, unknown>; content?: Array<{ type?: string; data?: string }> } } | null;
       if (m?.method === 'ui/notifications/tool-result' && m.params?.structuredContent) {
         renderReceiptFromStructured(m.params.structuredContent);
+        tlDock?.ingestToolResult(m.params.structuredContent, m.params.content);
         const imgBlock = m.params.content?.find((b) => b.type === 'image' && b.data);
         const img = $<HTMLImageElement>('prev-img');
         if (img && imgBlock?.data) img.src = `data:image/png;base64,${imgBlock.data}`;

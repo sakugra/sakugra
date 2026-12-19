@@ -54,6 +54,7 @@ import {
 import { makeError, makeTextResult, studioMirrorTarget, type McpToolResult, type ToolCallContext } from './mcpToolsSpec.ts';
 import { exportUnifiedSessionPiece } from './mcp/v4ExportAndC2pa.ts';
 import { handleV4LlmTool } from './mcp/v4SceneTools.ts';
+import { handleExportSequenceMcp } from './mcp/v4SequenceHandlers.ts';
 import type { DirectorLiveState } from './server/directorStateApi.ts';
 import { confine } from './server/paths.ts';
 import { DEFAULT_EXPORT_ROOT } from './server/proc.ts';
@@ -445,6 +446,7 @@ async function exportPiece(args: Record<string, unknown>, deps: HumanVerbDeps): 
   const receiptMode = (args.receiptMode === 'social-safe' ? 'social-safe' : 'standard') as 'standard' | 'social-safe';
   const profile = (args.profile === 'social' ? 'social' : 'master') as 'master' | 'social';
   const session = getHumanSession(args.sessionId);
+  if (format === 'export_sequence') return await handleExportSequenceMcp(session, args, deps.ctx);
   if (format === 'music_video' || format === 'audio_stems' || format === 'midi') {
     return await handleExportMusic(session, format, args, deps.ctx);
   }

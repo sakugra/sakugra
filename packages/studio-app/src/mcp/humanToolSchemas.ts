@@ -5,7 +5,7 @@ import { SAKUGRA_APP_RESOURCE_URI } from '../mcpAppHtml.ts';
 const ASPECTS = HUMAN_ASPECTS;
 export const SKETCH_MODES: Readonly<Record<string, SketchLayerKind>> = { silhouette_3d: 'silhouette', redline_fix: 'redline_fix', pose_guide: 'gesture_bone' };
 export const IMPORT_KINDS = ['mesh', 'blender', 'mocap', 'audio', 'take'] as const;
-export const EXPORT_FORMATS = ['png', 'mp4', 'sprite_sheet', 'music_video', 'audio_stems', 'midi', 'glb', 'obj'] as const;
+export const EXPORT_FORMATS = ['png', 'mp4', 'export_sequence', 'sprite_sheet', 'music_video', 'audio_stems', 'midi', 'glb', 'obj'] as const;
 
 const str = { type: 'string' } as const;
 const dial = { type: 'number', minimum: 0, maximum: 100 } as const;
@@ -60,6 +60,10 @@ export const HUMAN_MCP_TOOLS = [
     fps: { type: 'integer', minimum: 1, maximum: 60, description: 'Still MP4 frames per second (default 60).' },
     durationSec: { type: 'number', minimum: 0.1, maximum: 120, description: 'Still MP4 length in seconds (default 6).' },
     bpm: { type: 'number', minimum: 40, maximum: 240, description: 'Still MP4 tempo of the Sakugra sound bed (default 120).' },
+    sequence: { type: 'object', description: 'Optional CinemaSequenceDoc for export_sequence.' },
+    verticalCutdown: { type: ['boolean', 'object'], description: 'Also render 9:16 smart safe-zone vertical cutdown MP4.' },
+    workers: { type: 'integer', minimum: 1, maximum: 32, description: 'Parallel render worker count for export_sequence.' },
+    explodedProofPack: { type: 'boolean', description: 'Emit 4-pass exploded proof pack PNGs for export_sequence.' },
   }, ['format']),
   tool(
     'sakugra_viewer',

@@ -38,10 +38,13 @@ const USAGE = `usage: cli.ts <command>
   init-workspace <dir> [--json]                   initialize a clean Sakugra workspace (exports/, ready/, .mcp.json, AGENTS.md)
   install-blender-addon [--blender-version <ver>] [--no-enable] [--json]
                                                   install & enable sakugra_blender_bridge.py in Blender 5.3 scripts/addons
+  film render <seq.json> [--out <dir>] [--width <w>] [--height <h>] [--vertical] [--workers <n>]
+              [--contact-sheet] [--microburst] [--exact-cpu-proof] [--json]
+                                                  render a CinemaSequenceDoc to master MP4, optional 9:16 cutdown & C2PA receipts
 recipes: ${listRecipes().map((r) => r.id).join(', ')}`;
 
-const VALUE_FLAGS = new Set(['--out', '--port', '--export-root', '--args-file', '--out-root', '--audit', '--dest', '--repo-root', '--target', '--platform', '--format', '--aspect', '--slug', '--blender-version', '--name', '--receipt-mode']);
-const BOOL_FLAGS = new Set(['--all', '--gate', '--no-browser', '--json', '--no-build', '--stdin', '--with-ident', '--vaapi', '--no-probe', '--check', '--dry-run', '--no-enable']);
+const VALUE_FLAGS = new Set(['--out', '--port', '--export-root', '--args-file', '--out-root', '--audit', '--dest', '--repo-root', '--target', '--platform', '--format', '--aspect', '--slug', '--blender-version', '--name', '--receipt-mode', '--width', '--height', '--workers']);
+const BOOL_FLAGS = new Set(['--all', '--gate', '--no-browser', '--json', '--no-build', '--stdin', '--with-ident', '--vaapi', '--no-probe', '--check', '--dry-run', '--no-enable', '--vertical', '--contact-sheet', '--microburst', '--exact-cpu-proof']);
 
 function usage(message?: string): never {
   if (message) console.error(`error: ${message}`);
@@ -283,6 +286,9 @@ if (cmd === 'list') {
     console.error(`init-workspace failed: ${(e as Error).message}`);
     process.exit(1);
   }
+} else if (cmd === 'film') {
+  const { runFilmCommand } = await import('./cliCommandsFilm.ts');
+  await runFilmCommand(ctx);
 } else if (cmd === 'install-blender-addon') {
   const { installBlenderAddon } = await import('./server/installBlenderAddon.ts');
   const res = installBlenderAddon({
